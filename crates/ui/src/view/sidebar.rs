@@ -735,7 +735,7 @@ impl GitCrab {
                 cx,
             ));
 
-            // Stashes, shown only when there are some.
+            // Stashes. The section hides when there are none.
             if !s.stashes.is_empty() {
                 let shown = section(
                     &self.state.path,
