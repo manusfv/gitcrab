@@ -240,21 +240,24 @@ fn decoration_marker(decoration: &Decoration) -> Option<AnyElement> {
 }
 
 /// Where a branch lives, drawn after its name: a monitor for
-/// a local branch, a cloud for a remote-tracking one.
-fn decoration_location(decoration: &Decoration) -> Option<AnyElement> {
-    let name = match (decoration.kind, decoration.target.as_ref().map(|t| t.0)) {
-        (DecorationKind::Tag | DecorationKind::Head, _) => return None,
-        (_, Some(ReferenceKind::Remote)) => "remote",
-        (DecorationKind::HeadBranch, _) | (_, Some(ReferenceKind::LocalBranch)) => "local",
-        _ => return None,
+/// a local branch, then a cloud for each remote-tracking one in the label.
+fn decoration_location(decoration: &Decoration) -> Vec<AnyElement> {
+    let own = match (decoration.kind, decoration.target.as_ref().map(|t| t.0)) {
+        (DecorationKind::Tag | DecorationKind::Head, _) => None,
+        (_, Some(ReferenceKind::Remote)) => Some("remote"),
+        (DecorationKind::HeadBranch, _) | (_, Some(ReferenceKind::LocalBranch)) => Some("local"),
+        _ => None,
     };
-    Some(
-        icon(name)
-            .size(scaled(REF_BADGE_ICON_SIZE))
-            .flex_none()
-            .text_role(Role::TextSecondary)
-            .into_any_element(),
-    )
+    own.into_iter()
+        .chain(decoration.remotes.iter().map(|_| "remote"))
+        .map(|name| {
+            icon(name)
+                .size(scaled(REF_BADGE_ICON_SIZE))
+                .flex_none()
+                .text_role(Role::TextSecondary)
+                .into_any_element()
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy)]
