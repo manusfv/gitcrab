@@ -128,7 +128,8 @@ impl Git {
                         .map(|branch| (remote.into(), branch.into())),
                 });
             } else if let Some(list) = if full.starts_with("refs/remotes/") {
-                Some(&mut remote_refs)
+                // `origin/HEAD` is a symref Fetch creates, not a branch.
+                (!full.ends_with("/HEAD")).then_some(&mut remote_refs)
             } else if full.starts_with("refs/tags/") {
                 Some(&mut tags)
             } else {
