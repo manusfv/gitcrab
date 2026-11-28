@@ -163,15 +163,24 @@ pub fn network_explanation(stderr: &str, target: Option<&NetworkTarget>) -> Opti
     let remote = target.map_or("the remote".to_owned(), |t| t.remote.clone());
     let remote_branch = target.map_or("the remote branch".to_owned(), |t| t.remote_branch());
     let branch = target.map_or("the branch".to_owned(), |t| t.branch.clone());
+    // Without a target the names are common nouns, capitalized at a sentence start.
+    let (remote_start, remote_branch_start, branch_start) = match target {
+        Some(_) => (remote.clone(), remote_branch.clone(), branch.clone()),
+        None => (
+            "The remote".to_owned(),
+            "The remote branch".to_owned(),
+            "The branch".to_owned(),
+        ),
+    };
     Some(
         if has(&["[rejected]"]) && has(&["non-fast-forward", "fetch first"]) {
             format!("Push rejected: {remote_branch} has commits that {branch} does not have. Pull first, then push again. GitCrab never force-pushes.")
         } else if has(&["[remote rejected]"]) {
-            format!("{remote} refused the push, for example because the branch is protected or a server hook declined it.")
+            format!("{remote_start} refused the push, for example because the branch is protected or a server hook declined it.")
         } else if has(&["not possible to fast-forward"]) {
-            format!("{branch} and {remote_branch} have diverged, so a fast-forward is not possible. Nothing was changed. Choose Pull (fast-forward if possible) to merge, or Pull (rebase).")
+            format!("{branch_start} and {remote_branch} have diverged, so a fast-forward is not possible. Nothing was changed. Choose Pull (fast-forward if possible) to merge, or Pull (rebase).")
         } else if has(&["permission denied (publickey"]) {
-            format!("{remote} refused the SSH key (permission denied, publickey). Add your key to the SSH agent or check your access to the repository, then retry.")
+            format!("{remote_start} refused the SSH key (permission denied, publickey). Add your key to the SSH agent or check your access to the repository, then retry.")
         } else if has(&["host key verification failed"]) {
             "The SSH host key could not be verified. Connect once from a terminal to review and accept the host key, then retry.".into()
         } else if has(&[
@@ -206,11 +215,11 @@ pub fn network_explanation(stderr: &str, target: Option<&NetworkTarget>) -> Opti
             "repository not found",
             "does not appear to be a git repository",
         ]) {
-            format!("{remote} was not found, or you do not have access to it. Check the remote URL and your permissions.")
+            format!("{remote_start} was not found, or you do not have access to it. Check the remote URL and your permissions.")
         } else if has(&["couldn't find remote ref"]) {
-            format!("{remote_branch} no longer exists on {remote}. Fetch to prune it, then choose another upstream from a terminal.")
+            format!("{remote_branch_start} no longer exists on {remote}. Fetch to prune it, then choose another upstream from a terminal.")
         } else if has(&["no tracking information", "has no upstream branch"]) {
-            format!("{branch} has no upstream branch.")
+            format!("{branch_start} has no upstream branch.")
         } else if has(&[
             "would be overwritten by",
             "cannot pull with rebase",
