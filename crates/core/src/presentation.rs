@@ -408,6 +408,9 @@ pub struct Decoration {
     pub name: String,
     /// The loaded reference this label resolves to, if any.
     pub target: Option<(crate::git::ReferenceKind, String)>,
+    /// Full names of remote-tracking branches with the same branch name on
+    /// the same commit, shown in this label rather than in labels of their own.
+    pub remotes: Vec<String>,
 }
 
 impl Decoration {
@@ -444,6 +447,11 @@ impl Decoration {
 /// branch is checked out, that label becomes the branch as
 /// [`DecorationKind::HeadBranch`], in `HEAD`'s place, and the branch's own
 /// plain label is dropped. A detached `HEAD` stays [`DecorationKind::Head`].
+///
+/// A remote-tracking branch joins the earlier branch label with the same
+/// branch name (`origin/main` joins `main`), as GitKraken groups them. The
+/// history reader lists local branches before remote ones, so a local branch
+/// hosts the group whenever there is one.
 pub fn resolve_decorations(
     snapshot: &crate::git::RepoSnapshot,
     refs: &[String],
@@ -457,17 +465,36 @@ pub fn resolve_decorations(
         checked_out
             .is_some_and(|branch| label == branch || label.strip_prefix("heads/") == Some(branch))
     };
-    refs.iter()
-        .filter(|label| !is_checked_out(label))
-        .map(|label| match checked_out {
-            Some(branch) if label == "HEAD" => Decoration {
-                kind: DecorationKind::HeadBranch,
-                name: branch.to_owned(),
-                target: Some((ReferenceKind::LocalBranch, branch.to_owned())),
-            },
-            _ => resolve_decoration(snapshot, label),
-        })
-        .collect()
+    let resolved =
+        refs.iter()
+            .filter(|label| !is_checked_out(label))
+            .map(|label| match checked_out {
+                Some(branch) if label == "HEAD" => Decoration {
+                    kind: DecorationKind::HeadBranch,
+                    name: branch.to_owned(),
+                    target: Some((ReferenceKind::LocalBranch, branch.to_owned())),
+                    remotes: Vec::new(),
+                },
+                _ => resolve_decoration(snapshot, label),
+            });
+    let mut grouped: Vec<Decoration> = Vec::new();
+    for decoration in resolved {
+        if let Some((ReferenceKind::Remote, full)) = &decoration.target {
+            let host = grouped.iter_mut().find(|host| {
+                matches!(
+                    host.kind,
+                    DecorationKind::Branch | DecorationKind::HeadBranch
+                ) && host.target.is_some()
+                    && host.badge_text() == decoration.badge_text()
+            });
+            if let Some(host) = host {
+                host.remotes.push(full.clone());
+                continue;
+            }
+        }
+        grouped.push(decoration);
+    }
+    grouped
 }
 
 fn resolve_decoration(snapshot: &crate::git::RepoSnapshot, label: &str) -> Decoration {
@@ -508,6 +535,7 @@ fn resolve_decoration(snapshot: &crate::git::RepoSnapshot, label: &str) -> Decor
         kind,
         name: name.to_owned(),
         target,
+        remotes: Vec::new(),
     }
 }
 
@@ -791,19 +819,19 @@ mod tests {
                 tip: String::new(),
                 upstream: None,
             }],
-            remote_refs: vec![tip("origin/main", "refs/remotes/origin/main")],
+            remote_refs: vec![tip("origin/topic", "refs/remotes/origin/topic")],
             tags: vec![tip("v1", "refs/tags/v1")],
             ..Default::default()
         };
-        let refs = ["HEAD -> main", "origin/main", "tag: v1", "gone"].map(String::from);
+        let refs = ["HEAD -> main", "origin/topic", "tag: v1", "gone"].map(String::from);
         let resolved = resolve_decorations(&snapshot, &refs);
         assert_eq!(
             resolved[0].target,
             Some((ReferenceKind::LocalBranch, "main".into()))
         );
         assert_eq!(resolved[0].label(), "main (checked out)");
-        assert_eq!(resolved[1].label(), "Remote origin/main");
-        assert_eq!(resolved[1].badge_text(), "main");
+        assert_eq!(resolved[1].label(), "Remote origin/topic");
+        assert_eq!(resolved[1].badge_text(), "topic");
         assert_eq!(resolved[2].badge_text(), "v1");
         assert_eq!(
             resolved[2].target,
@@ -1018,6 +1046,83 @@ mod tests {
         assert_eq!(
             search_status(&[], None, 7, false),
             "No matches in 7 loaded commits"
+        );
+    }
+
+    #[test]
+    fn remote_branches_join_the_same_named_branch_label() {
+        use crate::git::{LocalBranch, ReferenceKind, ReferenceTip, RepoSnapshot};
+        let remote = |label: &str| ReferenceTip {
+            label: label.into(),
+            full_name: format!("refs/remotes/{label}"),
+            tip: String::new(),
+        };
+        let snapshot = RepoSnapshot {
+            branches: vec![LocalBranch {
+                name: "main".into(),
+                tip: String::new(),
+                upstream: None,
+            }],
+            remote_refs: [
+                "origin/main",
+                "upstream/main",
+                "origin/topic",
+                "upstream/topic",
+            ]
+            .map(remote)
+            .into(),
+            tags: vec![ReferenceTip {
+                label: "v1".into(),
+                full_name: "refs/tags/v1".into(),
+                tip: String::new(),
+            }],
+            ..Default::default()
+        };
+        let refs = [
+            "main",
+            "origin/main",
+            "origin/topic",
+            "upstream/main",
+            "upstream/topic",
+            "tag: v1",
+        ]
+        .map(String::from);
+        let resolved: Vec<_> = resolve_decorations(&snapshot, &refs)
+            .into_iter()
+            .map(|d| {
+                (
+                    d.kind,
+                    d.target.as_ref().map(|t| t.0),
+                    d.badge_text().to_owned(),
+                    d.remotes,
+                )
+            })
+            .collect();
+        assert_eq!(
+            resolved,
+            [
+                (
+                    DecorationKind::Branch,
+                    Some(ReferenceKind::LocalBranch),
+                    "main".into(),
+                    vec![
+                        "refs/remotes/origin/main".to_owned(),
+                        "refs/remotes/upstream/main".into()
+                    ]
+                ),
+                (
+                    DecorationKind::Branch,
+                    Some(ReferenceKind::Remote),
+                    "topic".into(),
+                    vec!["refs/remotes/upstream/topic".to_owned()]
+                ),
+                (
+                    DecorationKind::Tag,
+                    Some(ReferenceKind::Tag),
+                    "v1".into(),
+                    vec![]
+                ),
+            ]
         );
     }
 
