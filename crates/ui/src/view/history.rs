@@ -639,7 +639,7 @@ impl GitCrab {
             .text_role(Role::TextDefault)
             .when(truncate, |name| name.min_w_0().truncate())
             .when(!truncate, |name| name.flex_none().whitespace_nowrap())
-            .child(decoration.name.clone());
+            .child(decoration.badge_text().to_owned());
         components::tinted_fill(
             self.button(id, ""),
             // The checked-out branch reads as highlighted.
