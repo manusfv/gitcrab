@@ -385,7 +385,7 @@ impl Git {
 
     /// Pulls the reviewed upstream into the checked-out branch.
     ///
-    /// Fetches the upstream under `scope`, then merges or rebases the fetched
+    /// Fetches the upstream's remote under `scope`, then merges or rebases the fetched
     /// commit without a scope, so Cancel stops only the network part and never
     /// leaves the branch half-updated. Returns HEAD before and after.
     ///
@@ -418,7 +418,8 @@ impl Git {
         // Cancel can stop it at any moment. Stopping Git while it merges or
         // rebases could leave a stale index.lock or a half-finished rebase,
         // so the second step always runs to completion.
-        let fetch = ["fetch", target.remote.as_str(), target.remote_ref.as_str()];
+        // Like GitKraken, fetch the upstream's whole remote, not one branch.
+        let fetch = ["fetch", "--prune", target.remote.as_str()];
         let output = match self.network(&fetch, Some(scope), "Pull") {
             Ok(output) => output,
             Err(_) if scope.check().is_err() => {
@@ -432,10 +433,20 @@ impl Git {
         if !output.status.success() {
             return Err(failed(&output));
         }
-        // FETCH_HEAD names exactly what this fetch brought; the remote-tracking
-        // ref was updated along with it.
+        // A remote branch deleted upstream is pruned rather than failing the fetch.
+        if !self
+            .ref_exists(&target.tracking)
+            .map_err(WriteError::inspect)?
+        {
+            return Err(format!(
+                "{} no longer exists on {}. Choose another upstream from a terminal.",
+                target.remote_branch(),
+                target.remote
+            )
+            .into());
+        }
         let fetched = self
-            .resolve_commit("FETCH_HEAD")
+            .resolve_commit(&target.tracking)
             .map_err(WriteError::inspect)?;
         if scope.check().is_err() {
             return Err(format!(
@@ -711,6 +722,56 @@ pub(crate) mod network_tests {
         let again = pull(&local, PullMode::FastForwardOnly).unwrap();
         assert!(again.message.contains("already up to date"));
         assert_eq!(again.before, again.after);
+    }
+
+    #[test]
+    fn pull_fetches_the_whole_remote_but_moves_only_the_checked_out_branch() {
+        let (local, other) = connected();
+        local.git.run(&["branch", "--quiet", "side"]).unwrap();
+        let side = local.git.resolve_commit("side").unwrap();
+        other.git.run(&["switch", "--quiet", "-c", "side"]).unwrap();
+        let theirs_side = commit(&other, "side.txt", "side\n");
+        other
+            .git
+            .run(&["push", "--quiet", "origin", "side"])
+            .unwrap();
+        other.git.run(&["switch", "--quiet", "main"]).unwrap();
+        let theirs = publish(&other, "theirs.txt");
+
+        pull(&local, PullMode::FastForwardOnly).unwrap();
+        assert_eq!(local.git.resolve_commit("HEAD").unwrap(), theirs);
+        assert_eq!(
+            local
+                .git
+                .resolve_commit("refs/remotes/origin/side")
+                .unwrap(),
+            theirs_side
+        );
+        assert_eq!(local.git.resolve_commit("side").unwrap(), side);
+    }
+
+    #[test]
+    fn pull_explains_an_upstream_deleted_on_the_remote() {
+        let (local, other) = connected();
+        local
+            .git
+            .run(&["push", "--quiet", "--set-upstream", "origin", "main:gone"])
+            .unwrap();
+        let identity = local.git.write_identity().unwrap();
+        let target = local.git.pull_target(&identity).unwrap();
+        other
+            .git
+            .run(&["push", "--quiet", "origin", "--delete", "gone"])
+            .unwrap();
+        let error = local
+            .git
+            .pull(&target, PullMode::FastForwardOnly, &scope())
+            .unwrap_err();
+        assert!(
+            error.message.contains("no longer exists"),
+            "{}",
+            error.message
+        );
     }
 
     #[test]
