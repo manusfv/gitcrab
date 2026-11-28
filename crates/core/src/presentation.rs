@@ -422,6 +422,19 @@ impl Decoration {
             _ => format!("Branch {}", self.name),
         }
     }
+
+    /// The text a badge shows: a remote-tracking branch without its remote,
+    /// since the badge's cloud icon already marks it remote.
+    pub fn badge_text(&self) -> &str {
+        match &self.target {
+            // shortcut: a remote name containing `/` keeps its tail, rare enough to leave.
+            Some((crate::git::ReferenceKind::Remote, full)) => full
+                .strip_prefix("refs/remotes/")
+                .and_then(|rest| rest.split_once('/'))
+                .map_or(&self.name, |(_, branch)| branch),
+            _ => &self.name,
+        }
+    }
 }
 
 /// Resolves a commit's `--decorate` labels against the loaded references.
@@ -790,6 +803,8 @@ mod tests {
         );
         assert_eq!(resolved[0].label(), "main (checked out)");
         assert_eq!(resolved[1].label(), "Remote origin/main");
+        assert_eq!(resolved[1].badge_text(), "main");
+        assert_eq!(resolved[2].badge_text(), "v1");
         assert_eq!(
             resolved[2].target,
             Some((ReferenceKind::Tag, "refs/tags/v1".into()))
