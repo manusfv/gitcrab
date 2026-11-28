@@ -46,6 +46,14 @@ impl GitWorker for service::Service {
     fn cancel_network(&self) {
         service::Service::cancel_network(self)
     }
+
+    fn fetch_in_background(
+        &self,
+        epoch: u32,
+        sequence: u32,
+    ) -> Result<oneshot::Receiver<Response>, String> {
+        service::Service::fetch_in_background(self, epoch, sequence)
+    }
 }
 
 /// Starts one [`service::Service`] per tab and discovers worktrees on disk.

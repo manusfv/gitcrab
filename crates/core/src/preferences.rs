@@ -46,6 +46,9 @@ pub struct Preferences {
     pub skipped_update: Option<String>,
     /// When the last successful update check finished, in Unix seconds.
     pub last_update_check: Option<u64>,
+    /// Minutes between automatic fetches of the repository on screen, or 0
+    /// for none.
+    pub auto_fetch_minutes: u32,
 }
 
 /// Saved main window size in logical pixels.
@@ -94,6 +97,7 @@ impl Default for Preferences {
             update_channel: None,
             skipped_update: None,
             last_update_check: None,
+            auto_fetch_minutes: Self::DEFAULT_AUTO_FETCH_MINUTES,
         }
     }
 }
@@ -110,6 +114,9 @@ fn clamped(value: f32, min: f32, max: f32, default: f32) -> f32 {
 impl Preferences {
     /// Interface and code text size, in pixels.
     pub const DEFAULT_FONT_SIZE: f32 = 13.;
+    pub const DEFAULT_AUTO_FETCH_MINUTES: u32 = 1;
+    /// The intervals Settings offers, in minutes; 0 turns fetching off.
+    pub const AUTO_FETCH_CHOICES: [u32; 4] = [0, 1, 5, 15];
     pub const MIN_FONT_SIZE: f32 = 11.;
     pub const MAX_FONT_SIZE: f32 = 26.;
     /// Width of the navigation sidebar, in pixels.
@@ -212,7 +219,8 @@ impl Preferences {
             compact_diff,
             always_show_file_actions,
             check_for_updates,
-            update_channel
+            update_channel,
+            auto_fetch_minutes
         );
         for (repository, columns) in &edited.repository_columns {
             if previous.repository_columns.get(repository) != Some(columns) {
