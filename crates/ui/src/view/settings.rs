@@ -26,11 +26,12 @@ impl GitCrab {
         }
         self.settings_open = true;
         self.appearance_status = AppearanceStatus::Idle;
-        // Update choices are app-wide: show what another tab may have set.
+        // Update and fetch choices are app-wide: show what another tab may have set.
         let shared = crate::preferences::current(cx);
         for preferences in [&mut self.preferences, &mut self.saved_preferences] {
             preferences.check_for_updates = shared.check_for_updates;
             preferences.update_channel = shared.update_channel;
+            preferences.auto_fetch_minutes = shared.auto_fetch_minutes;
         }
         let weak = cx.weak_entity();
         let close = weak.clone();
@@ -99,10 +100,10 @@ impl GitCrab {
     /// A two-way choice drawn as a segmented control. `select` applies the
     /// chosen option's index and reports whether anything changed, which
     /// saves the preferences.
-    fn settings_choice(
+    fn settings_choice<const N: usize>(
         &self,
         id: &'static str,
-        options: [(&'static str, bool); 2],
+        options: [(&'static str, bool); N],
         select: impl Fn(&mut Self, usize, &mut Window, &mut Context<Self>) -> bool + Clone + 'static,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -550,6 +551,7 @@ impl GitCrab {
                                 recent: kept.recent,
                                 check_for_updates: kept.check_for_updates,
                                 update_channel: kept.update_channel,
+                                auto_fetch_minutes: kept.auto_fetch_minutes,
                                 ..Preferences::default()
                             };
                             v.compact = false;
@@ -571,6 +573,37 @@ impl GitCrab {
         .child(modal::fine_print(
             "You can also drag panel edges to resize them.",
         ));
+        let minutes = self.preferences.auto_fetch_minutes;
+        let remotes = modal::settings_card(
+            "Remotes",
+            vec![modal::setting_row(
+                "Fetch automatically",
+                Some(
+                    "Fetches the repository on screen. It pauses after a failed fetch until you fetch or pull."
+                        .into(),
+                ),
+                self.settings_choice(
+                    "auto-fetch",
+                    Preferences::AUTO_FETCH_CHOICES.map(|choice| {
+                        let label = match choice {
+                            0 => "Off",
+                            1 => "1 min",
+                            5 => "5 min",
+                            _ => "15 min",
+                        };
+                        (label, choice == minutes)
+                    }),
+                    |v, index, _, _| {
+                        let minutes = Preferences::AUTO_FETCH_CHOICES[index];
+                        let changed = v.preferences.auto_fetch_minutes != minutes;
+                        v.preferences.auto_fetch_minutes = minutes;
+                        changed
+                    },
+                    cx,
+                ),
+            )
+            .into_any_element()],
+        );
         let updates = self.update_settings(cx);
         div()
             .id("appearance-settings")
@@ -581,6 +614,7 @@ impl GitCrab {
             .child(appearance)
             .child(code)
             .child(layout)
+            .child(remotes)
             .child(updates)
             .into_any_element()
     }

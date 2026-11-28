@@ -462,6 +462,8 @@ struct Pending {
     tx: oneshot::Sender<Response>,
     cancelled: Option<Arc<AtomicBool>>,
     queued_at: std::time::Instant,
+    /// A Fetch GitCrab started on its own, which yields to the user's writes.
+    background: bool,
 }
 /// Handle to a dedicated Git worker with a bounded request queue.
 ///
@@ -495,15 +497,17 @@ impl Service {
                     tx,
                     cancelled,
                     queued_at,
+                    background,
                 } in rx
                 {
                     let queue_ms = queued_at.elapsed().as_secs_f64() * 1000.0;
                     if request.action.is_network() {
                         // Remotes can take minutes. Run beside the worker so
                         // reads continue, with no time budget but cancellable.
-                        let scope =
-                            crate::process::ReadScope::network(cancelled.unwrap_or_default());
-                        match session.network_job(request, scope, queue_ms) {
+                        let cancelled = cancelled.unwrap_or_default();
+                        let scope = crate::process::ReadScope::network(cancelled.clone());
+                        let background = background.then_some(cancelled);
+                        match session.network_job(request, scope, queue_ms, background) {
                             Ok(job) => {
                                 // If the thread cannot start, dropping the job
                                 // and sender reports a closed worker to the tab.
@@ -540,11 +544,41 @@ impl Service {
     /// Returns an error if the queue is full or the worker has exited. Git
     /// failures are delivered in the response.
     pub fn submit(&self, request: Request) -> Result<oneshot::Receiver<Response>, String> {
+        self.enqueue(request, false)
+    }
+
+    /// Queues a Fetch that yields to the user: a write or another Fetch, Pull
+    /// or Push accepted while it runs cancels it and starts once it stops.
+    /// It cancels no reads, and [`Self::cancel_network`] leaves it running.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the queue is full or the worker has exited.
+    pub fn fetch_in_background(
+        &self,
+        epoch: u32,
+        sequence: u32,
+    ) -> Result<oneshot::Receiver<Response>, String> {
+        self.enqueue(
+            Request {
+                epoch,
+                sequence,
+                action: Action::Fetch,
+            },
+            true,
+        )
+    }
+
+    fn enqueue(
+        &self,
+        request: Request,
+        background: bool,
+    ) -> Result<oneshot::Receiver<Response>, String> {
         let (tx, rx) = oneshot::channel();
         let kind = request.action.read_kind();
         let network = request.action.is_network();
         let cancelled = (kind.is_some() || network).then(|| Arc::new(AtomicBool::new(false)));
-        if network {
+        if network && !background {
             *self.network.lock().unwrap() = cancelled.as_ref().map(Arc::downgrade);
         }
         let mut reads = self.reads.lock().unwrap();
@@ -554,6 +588,7 @@ impl Service {
                 tx,
                 cancelled: cancelled.clone(),
                 queued_at: std::time::Instant::now(),
+                background,
             })
             .map_err(|_| {
                 "Git worker is busy. Wait for the current operation and retry.".to_string()
@@ -563,7 +598,7 @@ impl Service {
             if let Some(old) = old.and_then(|old| old.upgrade()) {
                 old.store(true, Ordering::Release);
             }
-        } else {
+        } else if !background {
             for read in reads.iter().flatten().filter_map(Weak::upgrade) {
                 read.store(true, Ordering::Release);
             }
@@ -621,6 +656,8 @@ struct Session {
     history: Option<crate::git::HistoryCache>,
     /// Set while a Fetch, Pull or Push runs beside the worker.
     network_busy: Arc<AtomicBool>,
+    /// Cancels the running network job when it is a background Fetch.
+    background: Option<Arc<AtomicBool>>,
     /// Undo and redo stacks for this tab's repository. Replaced on open, so a
     /// write finishing for an older repository cannot record into this one.
     journal: Arc<Mutex<crate::journal::Journal>>,
@@ -846,6 +883,9 @@ impl Session {
             .patch
             .as_ref()
             .is_some_and(|patch| keeps_patch(&action, patch));
+        if mutation {
+            self.stop_background_fetch();
+        }
         let result = if mutation && self.network_busy.load(Ordering::Acquire) {
             // Pull and Push run beside the worker; writes wait for them.
             Err(WriteError::from(
@@ -1363,12 +1403,16 @@ impl Session {
         request: Request,
         scope: crate::process::ReadScope,
         queue_ms: f64,
+        background: Option<Arc<AtomicBool>>,
     ) -> Result<NetworkJob, Box<Response>> {
         let Request {
             epoch,
             sequence,
             action,
         } = request;
+        if background.is_none() {
+            self.stop_background_fetch();
+        }
         let reject = |message: &str, refresh: bool| {
             Box::new(Response {
                 epoch,
@@ -1397,10 +1441,14 @@ impl Session {
                 false,
             ));
         }
-        // A pull rewrites the worktree, so cached hunk patches expire now.
-        self.patch = None;
         let mut git = repo.clone();
         git.read_scope = None;
+        // A pull rewrites the worktree, so cached hunk patches expire now.
+        // A background Fetch never touches the worktree.
+        if background.is_none() {
+            self.patch = None;
+        }
+        self.background = background;
         Ok(NetworkJob {
             git,
             epoch,
@@ -1412,7 +1460,27 @@ impl Session {
             journal: self.journal.clone(),
         })
     }
+
+    /// Cancels a running background Fetch and waits briefly for it to stop,
+    /// so the write or network job the user asked for can start.
+    fn stop_background_fetch(&mut self) {
+        let Some(cancel) = self.background.take() else {
+            return;
+        };
+        if !self.network_busy.load(Ordering::Acquire) {
+            return;
+        }
+        cancel.store(true, Ordering::Release);
+        let deadline = std::time::Instant::now() + BACKGROUND_FETCH_STOP;
+        while self.network_busy.load(Ordering::Acquire) && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
 }
+
+/// Longest wait for a cancelled background Fetch to stop before a write
+/// reports that a network job is still running.
+const BACKGROUND_FETCH_STOP: std::time::Duration = std::time::Duration::from_secs(3);
 
 #[cfg(test)]
 mod tests {
@@ -3348,6 +3416,7 @@ mod tests {
                     },
                     scope(),
                     0.0,
+                    None,
                 )
                 .unwrap();
             // Other writes wait for the pull instead of racing it.
@@ -3446,6 +3515,7 @@ mod tests {
                     },
                     scope(),
                     0.0,
+                    None,
                 )
                 .unwrap();
             assert!(job.run().result.is_ok());
@@ -3686,6 +3756,52 @@ mod tests {
             let failure = fetch.blocking_recv().unwrap().result.unwrap_err();
             assert_eq!(failure.message, "Fetch was cancelled. Git was stopped.");
             assert!(failure.refresh);
+            assert!(start.elapsed() < std::time::Duration::from_secs(10));
+        }
+
+        #[test]
+        fn a_fetch_the_user_starts_replaces_a_background_fetch() {
+            let fixture = Fixture::new();
+            commit(&fixture, "a.txt", "a\n");
+            for args in [
+                &["config", "core.sshCommand", "sleep 30; exit 1;"][..],
+                &["remote", "add", "slow", "ssh://example.invalid/repo.git"],
+            ] {
+                fixture.git.run(args).unwrap();
+            }
+            let service = Service::new();
+            let open = service
+                .submit(Request {
+                    epoch: 1,
+                    sequence: 1,
+                    action: Action::Open {
+                        limit: 5,
+                        trust: RepositoryTrust::Confirmed(
+                            RepositoryLocation::discover(&fixture.git.path).unwrap(),
+                        ),
+                    },
+                })
+                .unwrap()
+                .blocking_recv()
+                .unwrap();
+            assert!(open.result.is_ok());
+            let start = std::time::Instant::now();
+            let background = service.fetch_in_background(1, 2).unwrap();
+            // The user's cancel is for the user's own job.
+            service.cancel_network();
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let fetch = service
+                .submit(Request {
+                    epoch: 1,
+                    sequence: 3,
+                    action: Action::Fetch,
+                })
+                .unwrap();
+            let replaced = background.blocking_recv().unwrap().result.unwrap_err();
+            assert_eq!(replaced.message, "Fetch was cancelled. Git was stopped.");
+            service.cancel_network();
+            let failure = fetch.blocking_recv().unwrap().result.unwrap_err();
+            assert_eq!(failure.message, "Fetch was cancelled. Git was stopped.");
             assert!(start.elapsed() < std::time::Duration::from_secs(10));
         }
     }
