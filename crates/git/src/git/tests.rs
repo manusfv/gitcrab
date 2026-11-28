@@ -142,7 +142,7 @@ fn short_ref_names_match_git_including_ambiguous_names() {
 }
 
 #[test]
-fn snapshot_leaves_remote_head_symrefs_out_of_remote_branches() {
+fn snapshot_leaves_remote_head_symrefs_out_of_remotes_and_labels() {
     let fixture = Fixture::new();
     fixture.history(1, 0);
     let git = &fixture.git;
@@ -161,14 +161,12 @@ fn snapshot_leaves_remote_head_symrefs_out_of_remote_branches() {
     ])
     .unwrap();
 
-    let remotes: Vec<_> = git
-        .snapshot(50)
-        .unwrap()
-        .remote_refs
-        .into_iter()
-        .map(|r| r.label)
-        .collect();
+    let snapshot = git.snapshot(50).unwrap();
+    let remotes: Vec<_> = snapshot.remote_refs.iter().map(|r| &r.label).collect();
     assert_eq!(remotes, ["origin/main", "origin/side"]);
+    let labels = &snapshot.commits[0].refs;
+    assert!(labels.contains(&"origin/main".to_string()), "{labels:?}");
+    assert!(!labels.contains(&"origin".to_string()), "{labels:?}");
 }
 
 #[test]
