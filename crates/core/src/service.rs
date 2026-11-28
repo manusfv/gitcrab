@@ -817,6 +817,19 @@ pub trait GitWorker: Send + Sync {
 
     /// Stops the running Fetch, Pull or Push. The response reports it.
     fn cancel_network(&self);
+
+    /// Queues a Fetch that GitCrab starts on its own. A write or a Fetch,
+    /// Pull or Push submitted while it runs cancels it instead of waiting,
+    /// and [`Self::cancel_network`] does not stop it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the queue is full or the worker has exited.
+    fn fetch_in_background(
+        &self,
+        epoch: u32,
+        sequence: u32,
+    ) -> Result<oneshot::Receiver<Response>, String>;
 }
 
 /// Starts Git workers and finds repositories on disk.

@@ -6,12 +6,97 @@ pub use gitcrab_core::watch::Change;
 use gitcrab_core::{platform::RepositoryLocation, watch::WatchScope};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// How long a probe may go unreported before the watcher counts as stopped.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Shortest gap between probes.
+const PROBE_INTERVAL: Duration = Duration::from_secs(60);
 
 /// Coalesces incoming events behind a single wake signal.
 pub struct Changes {
     events: async_channel::Receiver<()>,
     pending: Arc<Mutex<Option<Change>>>,
+    probe: Probe,
+}
+
+/// A watcher self-test: writes a marker file into the shared Git directory
+/// and expects the watcher to report it. A watcher that stopped delivering
+/// events without an error is caught this way.
+///
+/// The marker is irrelevant to [`WatchScope::is_relevant`], so it never
+/// causes a refresh, in this tab or in another tab on the same repository.
+#[derive(Clone)]
+pub struct Probe {
+    file: Arc<PathBuf>,
+    state: Arc<Mutex<ProbeState>>,
+}
+
+#[derive(Default)]
+struct ProbeState {
+    sent: Option<Instant>,
+    waiting: bool,
+}
+
+impl Probe {
+    fn new(common: &std::path::Path) -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let name = format!(
+            "gitcrab-watch-probe-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        );
+        Self {
+            file: Arc::new(common.join(name)),
+            state: Default::default(),
+        }
+    }
+
+    /// Whether to send a probe now: none is outstanding and the last was
+    /// sent at least [`PROBE_INTERVAL`] ago.
+    pub fn due(&self) -> bool {
+        let state = self.state.lock().unwrap();
+        !state.waiting
+            && state
+                .sent
+                .is_none_or(|sent| sent.elapsed() >= PROBE_INTERVAL)
+    }
+
+    /// Writes and removes the marker file. Blocks on file I/O. A marker that
+    /// cannot be written tests nothing and is not waited for.
+    pub fn send(&self) {
+        {
+            let mut state = self.state.lock().unwrap();
+            state.sent = Some(Instant::now());
+            state.waiting = true;
+        }
+        if std::fs::write(&*self.file, b"").is_err() {
+            self.state.lock().unwrap().waiting = false;
+        }
+        let _ = std::fs::remove_file(&*self.file);
+    }
+
+    /// Whether the outstanding probe went unreported for [`PROBE_TIMEOUT`].
+    pub fn timed_out(&self) -> bool {
+        let state = self.state.lock().unwrap();
+        state.waiting
+            && state
+                .sent
+                .is_some_and(|sent| sent.elapsed() >= PROBE_TIMEOUT)
+    }
+
+    // Matches by file name because the watcher may spell the directory
+    // differently from the path the marker was written to.
+    fn answer(&self, paths: &[PathBuf]) {
+        if paths
+            .iter()
+            .any(|path| path.file_name() == self.file.file_name())
+        {
+            self.state.lock().unwrap().waiting = false;
+        }
+    }
 }
 
 impl Changes {
@@ -24,6 +109,11 @@ impl Changes {
     pub fn take_pending(&self) -> Option<Change> {
         let _ = self.events.try_recv();
         self.pending.lock().unwrap().take()
+    }
+
+    /// The self-test for this watcher.
+    pub fn probe(&self) -> Probe {
+        self.probe.clone()
     }
 }
 
@@ -73,7 +163,12 @@ fn start_with_dirs(
     let (tx, rx) = async_channel::bounded(1);
     let pending = Arc::new(Mutex::new(None));
     let changes = pending.clone();
-    let mut watcher = notify::recommended_watcher(move |result| {
+    let probe = Probe::new(&common);
+    let answers = probe.clone();
+    let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
+        if let Ok(event) = &result {
+            answers.answer(&event.paths);
+        }
         if let Some(change) = classify(result, &scope) {
             queue_change(&changes, &tx, change);
         }
@@ -97,6 +192,7 @@ fn start_with_dirs(
         Changes {
             events: rx,
             pending,
+            probe,
         },
     ))
 }
@@ -119,6 +215,7 @@ mod tests {
         let changes = Changes {
             events,
             pending: Arc::new(Mutex::new(None)),
+            probe: Probe::new(&root.join(".git")),
         };
         let normal = || {
             classify(
@@ -179,6 +276,20 @@ mod tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         };
+        let probe = events.probe();
+        assert!(probe.due());
+        probe.send();
+        let answered = loop {
+            if !probe.state.lock().unwrap().waiting {
+                break true;
+            }
+            if std::time::Instant::now() >= deadline {
+                break false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        assert!(!probe.due());
+        assert!(!probe.timed_out());
         drop(watcher);
         std::fs::remove_dir_all(&root).unwrap();
         assert!(
@@ -186,5 +297,24 @@ mod tests {
             "No worktree notification received on {}",
             std::env::consts::OS
         );
+        assert!(answered, "The watcher did not report its probe");
+    }
+
+    #[test]
+    fn a_probe_refreshes_nothing_and_times_out_unreported() {
+        let root = std::path::Path::new("worktree");
+        let scope = WatchScope {
+            root: root.into(),
+            git: root.join(".git"),
+            common: root.join(".git"),
+        };
+        let probe = Probe::new(&scope.common);
+        let marker = Event::new(EventKind::Any).add_path((*probe.file).clone());
+        assert!(classify(Ok(marker), &scope).is_none());
+        probe.state.lock().unwrap().waiting = true;
+        probe.state.lock().unwrap().sent = Some(Instant::now() - PROBE_TIMEOUT);
+        assert!(probe.timed_out());
+        probe.answer(&[PathBuf::from("elsewhere").join(probe.file.file_name().unwrap())]);
+        assert!(!probe.timed_out());
     }
 }
