@@ -86,9 +86,11 @@ impl Git {
                 .trim(),
             ),
         };
+        // A fetch that failed leaves FETCH_HEAD empty; it fetched nothing.
         let last_fetch = std::fs::metadata(fetch_head)
-            .and_then(|metadata| metadata.modified())
             .ok()
+            .filter(|metadata| metadata.len() > 0)
+            .and_then(|metadata| metadata.modified().ok())
             .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|elapsed| elapsed.as_secs());
         Ok(RemoteState {
@@ -695,14 +697,20 @@ pub(crate) mod network_tests {
                 .unwrap(),
             theirs
         );
-        let state = state(&local);
-        assert_eq!(state.upstream.unwrap().behind, 1);
-        assert!(state.last_fetch.is_some());
+        let fetched = state(&local);
+        assert_eq!(fetched.upstream.unwrap().behind, 1);
+        assert!(fetched.last_fetch.is_some());
         assert!(local
             .git
             .fetch(&scope())
             .unwrap()
             .ends_with("already up to date"));
+        local
+            .git
+            .run(&["remote", "set-url", "origin", "missing.git"])
+            .unwrap();
+        assert!(local.git.fetch(&scope()).is_err());
+        assert_eq!(state(&local).last_fetch, None);
     }
 
     #[test]
@@ -952,6 +960,12 @@ pub(crate) mod network_tests {
             assert!(explanation.contains(expected), "{stderr} -> {explanation}");
         }
         assert_eq!(network_explanation("fatal: something new", None), None);
+        assert!(network_explanation(
+            "fatal: 'missing.git' does not appear to be a git repository",
+            None
+        )
+        .unwrap()
+        .starts_with("The remote was not found"));
     }
 
     #[test]
