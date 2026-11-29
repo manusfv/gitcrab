@@ -114,7 +114,9 @@ impl Git {
             .collect();
         let short = self.short_ref_names(&listed.iter().map(|f| f[2]).collect::<Vec<_>>());
         for (&[object, peeled, full, remote, remote_ref], short) in listed.iter().zip(short) {
-            if full == "refs/stash" {
+            // `origin/HEAD` is a symref Fetch creates, not a branch.
+            if full == "refs/stash" || full.starts_with("refs/remotes/") && full.ends_with("/HEAD")
+            {
                 continue;
             }
             let target = if peeled.is_empty() { object } else { peeled };

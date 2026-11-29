@@ -142,6 +142,34 @@ fn short_ref_names_match_git_including_ambiguous_names() {
 }
 
 #[test]
+fn snapshot_leaves_remote_head_symrefs_out_of_remotes_and_labels() {
+    let fixture = Fixture::new();
+    fixture.history(1, 0);
+    let git = &fixture.git;
+    for branch in ["main", "side"] {
+        git.run(&[
+            "update-ref",
+            &format!("refs/remotes/origin/{branch}"),
+            "HEAD",
+        ])
+        .unwrap();
+    }
+    git.run(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/main",
+    ])
+    .unwrap();
+
+    let snapshot = git.snapshot(50).unwrap();
+    let remotes: Vec<_> = snapshot.remote_refs.iter().map(|r| &r.label).collect();
+    assert_eq!(remotes, ["origin/main", "origin/side"]);
+    let labels = &snapshot.commits[0].refs;
+    assert!(labels.contains(&"origin/main".to_string()), "{labels:?}");
+    assert!(!labels.contains(&"origin".to_string()), "{labels:?}");
+}
+
+#[test]
 fn history_search_matches_reference_only_with_normalized_whitespace() {
     let commit = Commit {
         subject: "Implement feature".into(),

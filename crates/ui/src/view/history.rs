@@ -214,47 +214,42 @@ fn primary_decoration(decorations: &[Decoration]) -> Option<usize> {
         .or((!decorations.is_empty()).then_some(0))
 }
 
+/// A label icon with its own tooltip. The label itself has none: a button's
+/// tooltip takes its hover listener, which the expanded list needs.
+fn ref_icon(id: (&'static str, usize), name: &str, role: Role, tooltip: String) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .child(icon(name).size(scaled(REF_BADGE_ICON_SIZE)).text_role(role))
+        .tooltip(move |w, cx| Tooltip::new(tooltip.clone()).build(w, cx))
+}
+
 /// A type marker drawn before a decoration's name so tags, remotes and HEAD
 /// stay distinct.
 fn decoration_marker(decoration: &Decoration) -> Option<AnyElement> {
-    let glyph = |name: &str| {
-        icon(name)
-            .size(scaled(REF_BADGE_ICON_SIZE))
-            .flex_none()
-            .text_role(Role::TextSecondary)
-            .into_any_element()
-    };
-    match (decoration.kind, decoration.target.as_ref().map(|t| t.0)) {
+    match decoration.kind {
         // A checkmark: the branch name already says where
-        // HEAD is, so no "HEAD" text. The tooltip and label still say it.
-        (DecorationKind::HeadBranch, _) => Some(
-            icon("check")
-                .size(scaled(REF_BADGE_ICON_SIZE))
-                .flex_none()
-                .text_role(Role::TextDefault)
-                .into_any_element(),
+        // HEAD is, so no "HEAD" text.
+        DecorationKind::HeadBranch => Some(
+            ref_icon(
+                ("ref-marker", 0),
+                "check",
+                Role::TextDefault,
+                "Checked out".into(),
+            )
+            .into_any_element(),
         ),
-        (DecorationKind::Tag, _) => Some(glyph("tag")),
+        DecorationKind::Tag => Some(
+            ref_icon(
+                ("ref-marker", 0),
+                "tag",
+                Role::TextSecondary,
+                format!("{} (Tag)", decoration.name),
+            )
+            .into_any_element(),
+        ),
         _ => None,
     }
-}
-
-/// Where a branch lives, drawn after its name: a monitor for
-/// a local branch, a cloud for a remote-tracking one.
-fn decoration_location(decoration: &Decoration) -> Option<AnyElement> {
-    let name = match (decoration.kind, decoration.target.as_ref().map(|t| t.0)) {
-        (DecorationKind::Tag | DecorationKind::Head, _) => return None,
-        (_, Some(ReferenceKind::Remote)) => "remote",
-        (DecorationKind::HeadBranch, _) | (_, Some(ReferenceKind::LocalBranch)) => "local",
-        _ => return None,
-    };
-    Some(
-        icon(name)
-            .size(scaled(REF_BADGE_ICON_SIZE))
-            .flex_none()
-            .text_role(Role::TextSecondary)
-            .into_any_element(),
-    )
 }
 
 #[derive(Clone, Copy)]
@@ -629,7 +624,32 @@ impl GitCrab {
     ) -> Button {
         let checked_out = decoration.kind == DecorationKind::HeadBranch;
         let marker = decoration_marker(&decoration);
-        let location = decoration_location(&decoration);
+        // Where the branch lives, after its name: a monitor for the local
+        // branch, a cloud for each remote one. Each icon picks its own ref.
+        let location: Vec<_> = decoration
+            .locations()
+            .into_iter()
+            .enumerate()
+            .map(|(i, location)| {
+                let name = match location.target.0 {
+                    ReferenceKind::Remote => "remote",
+                    _ => "local",
+                };
+                let mut one = decoration.clone();
+                one.target = Some(location.target);
+                let commit = commit.clone();
+                ref_icon(
+                    ("ref-location", i),
+                    name,
+                    Role::TextSecondary,
+                    location.tooltip,
+                )
+                .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
+                    cx.stop_propagation();
+                    v.click_decoration(&one, &commit, e, w, cx);
+                }))
+            })
+            .collect();
         let name = div()
             // The font sits low in its line box; lift it so it lines up with the icons.
             .relative()
@@ -639,7 +659,7 @@ impl GitCrab {
             .text_role(Role::TextDefault)
             .when(truncate, |name| name.min_w_0().truncate())
             .when(!truncate, |name| name.flex_none().whitespace_nowrap())
-            .child(decoration.name.clone());
+            .child(decoration.badge_text().to_owned());
         components::tinted_fill(
             self.button(id, ""),
             // The checked-out branch reads as highlighted.
@@ -665,16 +685,29 @@ impl GitCrab {
         .h(scaled(REF_BADGE_HEIGHT))
         // No tooltip: a button's tooltip takes its hover listener, which the
         // expanded list needs, and the list already shows the full name.
-        .on_click(
-            cx.listener(move |v, e: &ClickEvent, w, cx| match &decoration.target {
-                Some((ReferenceKind::LocalBranch, name))
-                    if e.click_count() == 2 && decoration.kind != DecorationKind::HeadBranch =>
-                {
-                    v.run_operation(Operation::Checkout, name.clone(), w, cx);
-                }
-                _ => v.activate_decoration(&decoration, commit.clone(), w, cx),
-            }),
-        )
+        .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
+            v.click_decoration(&decoration, &commit, e, w, cx)
+        }))
+    }
+
+    /// Double-clicking a local branch that is not checked out checks it out;
+    /// any other click previews the label's reference.
+    fn click_decoration(
+        &mut self,
+        decoration: &Decoration,
+        commit: &str,
+        e: &ClickEvent,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match &decoration.target {
+            Some((ReferenceKind::LocalBranch, name))
+                if e.click_count() == 2 && decoration.kind != DecorationKind::HeadBranch =>
+            {
+                self.run_operation(Operation::Checkout, name.clone(), w, cx);
+            }
+            _ => self.activate_decoration(decoration, commit.to_owned(), w, cx),
+        }
     }
 
     /// Every label of a row, stacked over its references cell while the cell
