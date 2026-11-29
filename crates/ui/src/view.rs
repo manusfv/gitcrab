@@ -1,3 +1,4 @@
+mod background;
 mod branch_picker;
 #[cfg(feature = "native-evidence")]
 mod evidence;
@@ -623,6 +624,8 @@ pub struct GitCrab {
     panel_subscriptions: Vec<Subscription>,
     actual_inspector_width: [f32; 3],
     watcher: Option<notify::RecommendedWatcher>,
+    watch_probe: Option<crate::watch::Probe>,
+    auto_fetch: background::AutoFetch,
     watch_epoch: u32,
     watch_pending: bool,
     watch_warning: Option<String>,
@@ -766,6 +769,13 @@ impl GitCrab {
                 }
                 cx.notify();
             }),
+            // Changes seen while the window was hidden are read once it shows.
+            cx.observe_window_visibility(window, |v, visibility, w, cx| {
+                if v.active && visibility.is_visible() && !v.state.busy && v.external_dirty {
+                    v.external_dirty = false;
+                    v.refresh(&Refresh, w, cx);
+                }
+            }),
             cx.observe_window_activation(window, |v, w, cx| {
                 if v.active
                     && w.is_window_active()
@@ -858,6 +868,8 @@ impl GitCrab {
             panel_subscriptions: vec![],
             actual_inspector_width: [0.; 3],
             watcher: None,
+            watch_probe: None,
+            auto_fetch: Default::default(),
             watch_epoch: 0,
             watch_pending: false,
             watch_warning: None,
@@ -887,6 +899,7 @@ impl GitCrab {
             stage_bench: Default::default(),
         };
         v.reset_panels(cx);
+        v.start_background_timer(window, cx);
         if active {
             v.focus.focus(window, cx);
         }
@@ -1007,7 +1020,12 @@ impl GitCrab {
         let running = self
             .running
             .take_if(|running| running.request == request)
-            .map(|running| (running.action, running.target));
+            .map(|running| {
+                if running.network && failure_kind.is_none() {
+                    self.auto_fetch.paused = false;
+                }
+                (running.action, running.target)
+            });
         if lane == Lane::Mutation {
             let (summary, failure) = match &response.result {
                 Ok(
@@ -1547,6 +1565,9 @@ impl GitCrab {
                 .and_then(|(_, request)| PendingChange::of(&request.action));
         }
         if let Some((_, request)) = &job {
+            if request.action.is_network() {
+                self.auto_fetch.last = Some(std::time::Instant::now());
+            }
             let target = match &request.action {
                 Action::Hunk { .. }
                 | Action::DiscardHunk { .. }
@@ -3537,9 +3558,10 @@ impl GitCrab {
         } else if self.state.error {
             String::new()
         } else if self.state.notice.is_empty() {
+            // Git's own output follows on later lines; Activity shows it in full.
             self.activity
                 .front()
-                .map(OperationRecord::summary)
+                .and_then(|record| record.summary().lines().next().map(str::to_owned))
                 .unwrap_or_default()
         } else {
             self.state.notice.clone()
