@@ -247,6 +247,7 @@ impl GitCrab {
         self.watch_epoch = self.state.epoch;
         self.watch_pending = true;
         self.watcher = None;
+        self.watch_probe = None;
         self.watch_warning = None;
         let epoch = self.state.epoch;
         let Some(location) = self.repository_location.clone() else {
@@ -264,8 +265,8 @@ impl GitCrab {
                 if v.state.epoch != epoch { return None; }
                 v.watch_pending = false;
                 match result {
-                    Ok((watcher, receiver)) => { v.watcher = Some(watcher); Some(receiver) }
-                    Err(e) => { v.watch_warning = Some(format!("Live refresh unavailable: {e}. Press F5 to refresh. GitCrab still refreshes when its window gets focus.")); cx.notify(); None }
+                    Ok((watcher, receiver)) => { v.watcher = Some(watcher); v.watch_probe = Some(receiver.probe()); Some(receiver) }
+                    Err(e) => { v.watch_warning = Some(format!("Live refresh unavailable: {e}. Press F5 to refresh. GitCrab still refreshes when its window is shown or gets focus.")); cx.notify(); None }
                 }
             }).ok().flatten();
             let Some(receiver) = receiver else { return; };
@@ -302,13 +303,13 @@ impl GitCrab {
                     // second full refresh after each of GitCrab's own writes.
                     let covered = !interrupted
                         && v.active
-                        && w.is_window_active()
+                        && w.is_visible()
                         && (v.state.busy
                             || v.full_refresh_sent.is_some_and(|sent| sent > event_time));
                     if covered {
                         return true;
                     }
-                    if v.active && !v.state.busy && w.is_window_active() {
+                    if v.active && !v.state.busy && w.is_visible() {
                         #[cfg(feature="native-evidence")]
                         {v.watch_start=Some(event_time);}
                         #[cfg(not(feature="native-evidence"))]
