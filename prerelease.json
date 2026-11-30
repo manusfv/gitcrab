@@ -1,26 +1,26 @@
 {
-  "version": "0.1.0-alpha.7",
-  "notes": "### macOS signing\n- macOS macos-arm64: unsigned (not notarized)\n- macOS macos-x86_64: unsigned (not notarized)\n\nVerify downloads with `sha256sum -c SHA256SUMS --ignore-missing`.\n\n\n## What's Changed\n* fix(ui): lock trackpad swipes on the graph to one axis by @manusfv in https://github.com/manusfv/gitcrab/pull/35\n* perf(ui): repaint only the centre pane when the graph scrolls sideways by @manusfv in https://github.com/manusfv/gitcrab/pull/36\n* test(git): retry fixture cleanup while killed processes release it on Windows by @manusfv in https://github.com/manusfv/gitcrab/pull/38\n* fix(ui): let trackpad scrolling pass through hovered ref labels by @manusfv in https://github.com/manusfv/gitcrab/pull/37\n* chore: bump version to 0.1.0-alpha.7 by @manusfv in https://github.com/manusfv/gitcrab/pull/39\n\n\n**Full Changelog**: https://github.com/manusfv/gitcrab/compare/v0.1.0-alpha.6...v0.1.0-alpha.7\n",
-  "pub_date": "2026-11-28T02:01:22Z",
+  "version": "0.1.0-alpha.8",
+  "notes": "### macOS signing\n- macOS macos-arm64: unsigned (not notarized)\n- macOS macos-x86_64: unsigned (not notarized)\n\nVerify downloads with `sha256sum -c SHA256SUMS --ignore-missing`.\n\n\n## What's Changed\n* docs: overhaul the README with fresh screenshots by @manusfv in https://github.com/manusfv/gitcrab/pull/40\n* Fetch the upstream's whole remote on pull by @manusfv in https://github.com/manusfv/gitcrab/pull/41\n* feat: fetch automatically and self-test the file watcher by @manusfv in https://github.com/manusfv/gitcrab/pull/43\n* fix: leave remote HEAD symrefs out of the Remotes section by @manusfv in https://github.com/manusfv/gitcrab/pull/42\n* chore: bump version to 0.1.0-alpha.8 by @manusfv in https://github.com/manusfv/gitcrab/pull/44\n\n\n**Full Changelog**: https://github.com/manusfv/gitcrab/compare/v0.1.0-alpha.7...v0.1.0-alpha.8\n",
+  "pub_date": "2026-11-30T00:13:03Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.7/gitcrab-windows-x86_64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDAyZ0h4WHZseHRMZ0h1bm92blhTYVhQaDkxa0xWUGp5YUkzNmFuY0tLeXVlRE1iMzNXUWMxOTNDSWltYktPNEx1YTFvTnVNMU1JdGZsNXBjTGsyNlFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODMxMDM3CWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS43X3g2NC1zZXR1cC5leGUKaEJWcGg5eTE1UGNRK1BWcWpWbmhGdmd1TU0yaURlM2RiTFhuL3hYMXFoWDVwdm5DWVBGSUNGYmJtc0F5SkhUTm00enQzNU9Da0h6MTdKOHl0MFUyRGc9PQo=",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.8/gitcrab-windows-x86_64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDB6MTg1bWVYcE5zcUdVNForcWZONGJPSkRDMktnNGFSS29yMk45VlgvRWhGUlZQTWpFQ2M3dG44d3lKeGtIL2ZzUnJha3VhNkRyZENvODhCd2o4YlEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTk2MjA0CWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS44X3g2NC1zZXR1cC5leGUKc1RSVk9EVUNjVm5nN3N2THdWdzNZTjBINlhZTjhtcXhZbXZRK3E0emlMSWVzRW5GVCtxb2w3YUVydC83dVJ1ZHF3SkV3RGdvZ0g5U1phZ1pmQ0ViQlE9PQo=",
       "format": "nsis"
     },
     "linux-x86_64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.7/gitcrab-linux-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDEzZUpGZEVKZFBON29ucWY4ZkE2VXBMN2dUdml3WEEwdXROWTVrS2ttUHdxTU5FY2RmKy9EVHk0ZlVWY3M0aG9VMUJmR3RoN1hVclUvUTVmNUlXdGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODMwNjI2CWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS43X3g4Nl82NC5BcHBJbWFnZQpHaHIwa0FOekhSZ0ZUeXlHVnZxaXEwd3E0anIxbkxZZDdDdFN0RnRkODBrWTNSSGdXWnNHYXpNRVVUYzN4NVlnRjNxbHVuTkIzTEtNQnBCSWJFYU1CUT09Cg==",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.8/gitcrab-linux-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDFvYlZKQVZ3RXhucTUwaHA3ZnJrY3g1MUFQc29oSVN1MTJvektVc0lHdHZiVDRjamVPR3RZT0FxT01HZmt4aUUyY3BDQ2FENXBFTWQzR2NaUDRpa2dnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTk1ODYxCWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS44X3g4Nl82NC5BcHBJbWFnZQpWODJ6Q2kwUDYyT2hGYys5NGRBUkViUkZqK2c4U09LOEY4eXVVNUhJZXlEdGpRdnI0NFlSL3p1RnVkWEN4aFoweEJhTGcrdjQySUtmajBSa1YzYkRCdz09Cg==",
       "format": "appimage"
     },
     "macos-aarch64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.7/gitcrab-macos-arm64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDNTdUFoeFJHcjlVUzVxMXFwVmJhVkgvSlllWjRpUkJQTmQyUUZyaVJ6NXhiWVZDZThhaG55aDRzSTZWZWNjWklibEN1L2pDTS8xc0NaK2M5WjJHVFF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODMwODA1CWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6CmtaYjJIVDV0YzhORDBYV3pXcU9KbDZVb0tZd3FnbHRCTDVmbWY1Qm1KYW1MUTdOZzMrcVR5SktieEcyK080eUdHcGM1SXNsd3dkTnpLb1Fub1VLTURnPT0K",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.8/gitcrab-macos-arm64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDVDYmhKb1h0QnMwNjNtMmwrQ2xUVzhIQnBEV0JiQVF5S1QwSndwT2tpb2tQSDdiV1l3MDI5T2RVblZvT29rU2c1QkVZaXl2aDN2MFNHaS9RekFHYXdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTk2MTM3CWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6Ck9IM29iS3RaRTFmSVpJOXJ3RXIyWGlROGd2Q1JkZWZGR1ROQUkyTHowWEhMdkpBeGJQU3FYR2VOL0NOd3ZxekE2bGYvckpKdWUrUHpRaGRTUytINEJnPT0K",
       "format": "app"
     },
     "macos-x86_64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.7/gitcrab-macos-x86_64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDlQT3VHRTQzdGVqN3g2S3FNNmZWOVo4WFZBcDNoYnpZWDM2RjBJeG1HVmc4OHBZL1lYTDRqK2NiTnRyUjZCdDJyOUVuZXJQWVdTVWxaVjI4RmRBaVFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODMxMTUzCWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6Cmdjb05pa2JOSDNKVVhMRSt1T0Z3REtxUnYyRDVlUVN4eTRUNXZQaGhjM21PZUtmbUVROVBNaytQY2dRdUFxb0xxalY2RWIxNXhwbU93RGhiS0NSa0FnPT0K",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.8/gitcrab-macos-x86_64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWHpaM3BHdHFoUk1QWVJKb1VYUHRQRGZWbDhyYkYvWm9COTM2K05sYkdzYnNhNXVMS1FSQ3lhZjdWa1ZDY3MxUHRzS1JUUGE2L3lHOUVQMDhmVmI5T0FvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTk3MzM4CWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6CnZsOVdLclVXdldPbkd6NWNadFRNUUhnQWplRlkxbzkvRWZXVWsrczZSZnZjd2Z5eitmOGVCd2IyTU9oZldMQXNSckNJRkFPa2FXSGlkNWhwVVcva0JBPT0K",
       "format": "app"
     }
   }
