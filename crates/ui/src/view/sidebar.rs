@@ -564,8 +564,12 @@ impl GitCrab {
                             current: false,
                             previewed: self.state.is_previewing(ref_kind, &name),
                             tooltip: name.clone(),
-                            on_click: Rc::new(move |v, _, w, cx| {
-                                v.preview_ref(ref_kind, &name, w, cx);
+                            on_click: Rc::new(move |v, e, w, cx| {
+                                if ref_kind == ReferenceKind::Remote && e.click_count() == 2 {
+                                    v.run_operation(Operation::Checkout, name.clone(), w, cx);
+                                } else {
+                                    v.preview_ref(ref_kind, &name, w, cx);
+                                }
                             }),
                         }
                     })
