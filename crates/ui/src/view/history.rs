@@ -690,8 +690,8 @@ impl GitCrab {
         }))
     }
 
-    /// Double-clicking a local branch that is not checked out checks it out;
-    /// any other click previews the label's reference.
+    /// Double-clicking a remote branch, or a local branch that is not checked
+    /// out, checks it out; any other click previews the label's reference.
     fn click_decoration(
         &mut self,
         decoration: &Decoration,
@@ -704,6 +704,9 @@ impl GitCrab {
             Some((ReferenceKind::LocalBranch, name))
                 if e.click_count() == 2 && decoration.kind != DecorationKind::HeadBranch =>
             {
+                self.run_operation(Operation::Checkout, name.clone(), w, cx);
+            }
+            Some((ReferenceKind::Remote, name)) if e.click_count() == 2 => {
                 self.run_operation(Operation::Checkout, name.clone(), w, cx);
             }
             _ => self.activate_decoration(decoration, commit.to_owned(), w, cx),
