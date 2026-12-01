@@ -217,7 +217,9 @@ pub fn network_explanation(stderr: &str, target: Option<&NetworkTarget>) -> Opti
         ]) {
             format!("{remote_start} was not found, or you do not have access to it. Check the remote URL and your permissions.")
         } else if has(&["couldn't find remote ref"]) {
-            format!("{remote_branch_start} no longer exists on {remote}. Fetch to prune it, then choose another upstream from a terminal.")
+            format!(
+                "{remote_branch_start} no longer exists. Choose another upstream from a terminal."
+            )
         } else if has(&["no tracking information", "has no upstream branch"]) {
             format!("{branch_start} has no upstream branch.")
         } else if has(&[

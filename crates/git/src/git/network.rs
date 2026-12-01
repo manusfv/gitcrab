@@ -333,14 +333,15 @@ impl Git {
             .collect())
     }
 
-    /// Fetches every remote with `--prune`, updating remote-tracking refs.
+    /// Fetches every remote and all their tags, pruning deleted branches when
+    /// `prune` is set.
     /// Local branches, the index and the working tree are not changed.
     ///
     /// # Errors
     ///
     /// Returns a plain explanation for common authentication and connection
     /// failures, followed by Git's diagnostics, or a cancellation.
-    pub(crate) fn fetch(&self, scope: &ReadScope) -> Result<String, WriteError> {
+    pub(crate) fn fetch(&self, prune: bool, scope: &ReadScope) -> Result<String, WriteError> {
         let remotes = self.run(&["remote"])?.lines().count();
         if remotes == 0 {
             return Err(
@@ -349,7 +350,8 @@ impl Git {
             );
         }
         let before = self.network_refs()?;
-        let output = self.network(&["fetch", "--all", "--prune"], Some(scope), "Fetch")?;
+        let args = ["fetch", "--all", "--tags", prune_flag(prune)];
+        let output = self.network(&args, Some(scope), "Fetch")?;
         if !output.status.success() {
             let diagnostics = network_diagnostics(&output.stderr);
             let message = match network_explanation(&diagnostics, None) {
@@ -400,6 +402,7 @@ impl Git {
         &self,
         target: &NetworkTarget,
         mode: PullMode,
+        prune: bool,
         scope: &ReadScope,
     ) -> Result<PullOutcome, WriteError> {
         validate_revision(&target.remote)?;
@@ -421,7 +424,7 @@ impl Git {
         // rebases could leave a stale index.lock or a half-finished rebase,
         // so the second step always runs to completion.
         // Fetch the upstream's whole remote, not one branch.
-        let fetch = ["fetch", "--prune", target.remote.as_str()];
+        let fetch = ["fetch", "--tags", prune_flag(prune), target.remote.as_str()];
         let output = match self.network(&fetch, Some(scope), "Pull") {
             Ok(output) => output,
             Err(_) if scope.check().is_err() => {
@@ -441,9 +444,8 @@ impl Git {
             .map_err(WriteError::inspect)?
         {
             return Err(format!(
-                "{} no longer exists on {}. Choose another upstream from a terminal.",
-                target.remote_branch(),
-                target.remote
+                "{} no longer exists. Choose another upstream from a terminal.",
+                target.remote_branch()
             )
             .into());
         }
@@ -571,6 +573,15 @@ impl Git {
     }
 }
 
+/// An explicit flag either way, so `fetch.prune` in Git config never overrides the preference.
+fn prune_flag(prune: bool) -> &'static str {
+    if prune {
+        "--prune"
+    } else {
+        "--no-prune"
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod network_tests {
     use super::*;
@@ -628,7 +639,7 @@ pub(crate) mod network_tests {
     fn pull(fixture: &Fixture, mode: PullMode) -> Result<PullOutcome, WriteError> {
         let identity = fixture.git.write_identity().unwrap();
         let target = fixture.git.pull_target(&identity).unwrap();
-        fixture.git.pull(&target, mode, &scope())
+        fixture.git.pull(&target, mode, true, &scope())
     }
 
     fn push_target(fixture: &Fixture) -> NetworkTarget {
@@ -688,7 +699,7 @@ pub(crate) mod network_tests {
         let (local, other) = connected();
         let theirs = publish(&other, "theirs.txt");
         assert_eq!(state(&local).upstream.unwrap().behind, 0);
-        let message = local.git.fetch(&scope()).unwrap();
+        let message = local.git.fetch(true, &scope()).unwrap();
         assert!(message.contains("1 reference updated"), "{message}");
         assert_eq!(
             local
@@ -702,17 +713,44 @@ pub(crate) mod network_tests {
         assert!(fetched.last_fetch.is_some());
         assert!(local
             .git
-            .fetch(&scope())
+            .fetch(true, &scope())
             .unwrap()
             .ends_with("already up to date"));
         local
             .git
             .run(&["remote", "set-url", "origin", "missing.git"])
             .unwrap();
-        assert!(local.git.fetch(&scope()).is_err());
+        assert!(local.git.fetch(true, &scope()).is_err());
         assert_eq!(state(&local).last_fetch, None);
     }
 
+    #[test]
+    fn fetch_brings_every_tag_and_prunes_only_when_asked() {
+        let (local, other) = connected();
+        other.git.run(&["switch", "--quiet", "-c", "gone"]).unwrap();
+        let tagged = commit(&other, "tagged.txt", "tagged\n");
+        other.git.run(&["tag", "v1"]).unwrap();
+        other
+            .git
+            .run(&["push", "--quiet", "origin", "gone", "v1"])
+            .unwrap();
+        other.git.run(&["switch", "--quiet", "main"]).unwrap();
+        local.git.fetch(false, &scope()).unwrap();
+        other
+            .git
+            .run(&["push", "--quiet", "origin", "--delete", "gone"])
+            .unwrap();
+        other.git.run(&["tag", "v2", &tagged]).unwrap();
+        other.git.run(&["push", "--quiet", "origin", "v2"]).unwrap();
+
+        local.git.fetch(false, &scope()).unwrap();
+        assert_eq!(local.git.resolve_commit("refs/tags/v2").unwrap(), tagged);
+        assert!(local.git.ref_exists("refs/remotes/origin/gone").unwrap());
+
+        local.git.fetch(true, &scope()).unwrap();
+        assert!(!local.git.ref_exists("refs/remotes/origin/gone").unwrap());
+        assert!(local.git.ref_exists("refs/tags/v1").unwrap());
+    }
     #[test]
     fn fast_forward_pull_moves_the_branch_to_the_upstream() {
         let (local, other) = connected();
@@ -773,12 +811,11 @@ pub(crate) mod network_tests {
             .unwrap();
         let error = local
             .git
-            .pull(&target, PullMode::FastForwardOnly, &scope())
+            .pull(&target, PullMode::FastForwardOnly, true, &scope())
             .unwrap_err();
-        assert!(
-            error.message.contains("no longer exists"),
-            "{}",
-            error.message
+        assert_eq!(
+            error.message,
+            "origin/gone no longer exists. Choose another upstream from a terminal."
         );
     }
 
@@ -949,7 +986,7 @@ pub(crate) mod network_tests {
             ),
             (
                 "fatal: couldn't find remote ref refs/heads/main",
-                "no longer exists",
+                "origin/main no longer exists. Choose another upstream from a terminal.",
             ),
             (
                 "error: Your local changes to the following files would be overwritten by merge:",
@@ -987,7 +1024,7 @@ pub(crate) mod network_tests {
                 std::thread::sleep(std::time::Duration::from_millis(500));
                 cancelled.store(true, std::sync::atomic::Ordering::Release);
             });
-            fixture.git.fetch(&scope).unwrap_err()
+            fixture.git.fetch(true, &scope).unwrap_err()
         });
         assert_eq!(error.kind, FailureKind::Rejected, "{}", error.message);
         assert_eq!(error.message, "Fetch was cancelled. Git was stopped.");
@@ -1111,6 +1148,7 @@ pub(crate) mod network_tests {
             .pull(
                 &target,
                 PullMode::FastForwardOnly,
+                true,
                 &ReadScope::network(cancelled),
             )
             .unwrap_err();
@@ -1136,6 +1174,7 @@ pub(crate) mod network_tests {
             .pull(
                 &target,
                 PullMode::FastForwardOnly,
+                true,
                 &ReadScope::network(cancelled),
             )
             .unwrap();
