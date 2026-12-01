@@ -18,6 +18,16 @@ const ICON_SIZE: f32 = 14.;
 /// Indent of folder rows and of entries, which clear the folders' disclosure arrows.
 const FOLDER_INDENT: f32 = 4.;
 const ENTRY_INDENT: f32 = 18.;
+/// The least room an open section keeps below its header. A common choice is
+/// 108px, but five open sections at that would overflow the sidebar of a
+/// window at its minimum height.
+const MIN_SECTION_BODY: f32 = 2. * ROW_HEIGHT;
+
+struct SidebarSection {
+    key: String,
+    collapsed: bool,
+    body: Div,
+}
 
 type EntryClick = Rc<dyn Fn(&mut GitCrab, &ClickEvent, &mut Window, &mut Context<GitCrab>)>;
 type EntryMenu = Rc<dyn Fn(&mut Window, &mut App) -> ContextMenu>;
@@ -234,8 +244,9 @@ impl GitCrab {
             .tooltip(name)
     }
 
-    /// One reference section. Open sections share the sidebar's height evenly
-    /// and scroll on their own, so every section header stays in view.
+    /// One reference section. An open section fills its slot from
+    /// [`Self::sidebar_sections`] and scrolls on its own, so every section
+    /// header stays in view.
     fn sidebar_section(
         &self,
         id: &'static str,
@@ -267,6 +278,67 @@ impl GitCrab {
                     .flex_1(),
                 )
             })
+    }
+
+    /// Resizable: a collapsed section rides along under the
+    /// open one above it, and the last open section takes what is left.
+    fn sidebar_sections(&self, sections: Vec<SidebarSection>, cx: &mut Context<Self>) -> Div {
+        let stack = div().flex_1().min_h_0().flex().flex_col();
+        let Some(first_open) = sections.iter().position(|s| !s.collapsed) else {
+            return stack.children(sections.into_iter().map(|s| s.body));
+        };
+        let mut leading = sections;
+        let mut panels: Vec<(String, Vec<Div>)> = vec![];
+        for section in leading.split_off(first_open) {
+            match panels.last_mut() {
+                Some((_, bodies)) if section.collapsed => bodies.push(section.body),
+                _ => panels.push((section.key, vec![section.body])),
+            }
+        }
+        let header = f32::from(type_size(cx, HEADER_HEIGHT)) + SEAM;
+        let minimum = f32::from(type_size(cx, HEADER_HEIGHT + MIN_SECTION_BODY)) + SEAM;
+        let keys: Vec<(String, f32)> = panels
+            .iter()
+            .map(|(key, bodies)| (key.clone(), (bodies.len() - 1) as f32 * header))
+            .collect();
+        let id = format!(
+            "sidebar-sections-{}-{}",
+            self.layout_revision,
+            keys.iter()
+                .map(|(key, _)| key.as_str())
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
+        let last = panels.len() - 1;
+        let panels = panels
+            .into_iter()
+            .enumerate()
+            .map(|(index, (key, bodies))| {
+                let riders = (bodies.len() - 1) as f32 * header;
+                let saved = (index < last)
+                    .then(|| self.preferences.section_heights.get(&key))
+                    .flatten();
+                resizable_panel()
+                    .size_range(px(minimum + riders)..Pixels::MAX)
+                    .flex_basis(px(saved.map_or(0., |height| height + riders)))
+                    .when(saved.is_some(), |panel| panel.flex_grow_0())
+                    .child(div().size_full().flex().flex_col().children(bodies))
+            });
+        stack.children(leading.into_iter().map(|s| s.body)).child(
+            v_resizable(SharedString::from(id))
+                .on_resize(cx.listener(
+                    move |v, state: &Entity<gpui::component::resizable::ResizableState>, w, cx| {
+                        for ((key, riders), size) in keys.iter().zip(state.read(cx).sizes()) {
+                            v.preferences
+                                .section_heights
+                                .insert(key.clone(), f32::from(*size) - riders);
+                        }
+                        v.persist_preferences(w, cx);
+                        cx.notify();
+                    },
+                ))
+                .children(panels),
+        )
     }
 
     /// Folder rows and leaf rows for one reference kind, indented per depth.
@@ -492,7 +564,7 @@ impl GitCrab {
                     }
                 })
                 .collect();
-            let local_key = local.key;
+            let local_key = local.key.clone();
             let header = self
                 .sidebar_header(
                     "local-branches",
@@ -509,14 +581,18 @@ impl GitCrab {
                     move |w, cx| menu(w, cx)
                 });
             let tree = self.sidebar_tree("", entries, filtering, cx);
-            nav = nav.child(self.sidebar_section(
-                "sidebar-local",
-                header,
-                local.collapsed,
-                tree,
-                window,
-                cx,
-            ));
+            let mut sections = vec![SidebarSection {
+                body: self.sidebar_section(
+                    "sidebar-local",
+                    header,
+                    local.collapsed,
+                    tree,
+                    window,
+                    cx,
+                ),
+                key: local.key,
+                collapsed: local.collapsed,
+            }];
 
             // Remotes and tags.
             let header_menus: [&'static [Command]; 2] = [&[Command::Fetch], &[]];
@@ -574,7 +650,7 @@ impl GitCrab {
                         }
                     })
                     .collect();
-                let key = shown.key;
+                let key = shown.key.clone();
                 let header = self
                     .sidebar_header(
                         SharedString::from(format!("ref-heading-{kind}")),
@@ -591,14 +667,18 @@ impl GitCrab {
                         header.context_menu(move |w, cx| menu(w, cx))
                     });
                 let tree = self.sidebar_tree(kind, entries, filtering, cx);
-                nav = nav.child(self.sidebar_section(
-                    scroll_id,
-                    header,
-                    shown.collapsed,
-                    tree,
-                    window,
-                    cx,
-                ));
+                sections.push(SidebarSection {
+                    body: self.sidebar_section(
+                        scroll_id,
+                        header,
+                        shown.collapsed,
+                        tree,
+                        window,
+                        cx,
+                    ),
+                    key: shown.key,
+                    collapsed: shown.collapsed,
+                });
             }
 
             // Worktrees.
@@ -698,7 +778,7 @@ impl GitCrab {
                     row
                 });
             }
-            let key = shown.key;
+            let key = shown.key.clone();
             let header = self
                 .sidebar_header(
                     "ref-heading-Worktrees",
@@ -730,14 +810,18 @@ impl GitCrab {
                                 })),
                         ),
                 );
-            nav = nav.child(self.sidebar_section(
-                "sidebar-worktrees",
-                header,
-                shown.collapsed,
-                rows,
-                window,
-                cx,
-            ));
+            sections.push(SidebarSection {
+                body: self.sidebar_section(
+                    "sidebar-worktrees",
+                    header,
+                    shown.collapsed,
+                    rows,
+                    window,
+                    cx,
+                ),
+                key: shown.key,
+                collapsed: shown.collapsed,
+            });
 
             // Stashes. The section hides when there are none.
             if !s.stashes.is_empty() {
@@ -809,7 +893,7 @@ impl GitCrab {
                             }),
                     );
                 }
-                let key = shown.key;
+                let key = shown.key.clone();
                 let header = self
                     .sidebar_header(
                         "ref-heading-Stashes",
@@ -825,15 +909,20 @@ impl GitCrab {
                         let menu = command_menu(view.clone(), &[Command::Stash, Command::PopStash]);
                         move |w, cx| menu(w, cx)
                     });
-                nav = nav.child(self.sidebar_section(
-                    "sidebar-stashes",
-                    header,
-                    shown.collapsed,
-                    rows,
-                    window,
-                    cx,
-                ));
+                sections.push(SidebarSection {
+                    body: self.sidebar_section(
+                        "sidebar-stashes",
+                        header,
+                        shown.collapsed,
+                        rows,
+                        window,
+                        cx,
+                    ),
+                    key: shown.key,
+                    collapsed: shown.collapsed,
+                });
             }
+            nav = nav.child(self.sidebar_sections(sections, cx));
         }
         div()
             .size_full()
