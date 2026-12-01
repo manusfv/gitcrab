@@ -3,7 +3,7 @@
 //! Like the network commands, a clone runs under a cancellable scope with no
 //! time budget and `GIT_TERMINAL_PROMPT=0`, so credential helpers and SSH
 //! agents work but Git never waits on a hidden terminal.
-use super::untranslated_messages;
+use super::{drop_inherited_git_vars, untranslated_messages};
 use crate::process::{capture, ReadScope};
 use gitcrab_core::git::{
     network_diagnostics, network_explanation, validate_branch_name, validate_clone_url,
@@ -17,18 +17,11 @@ use std::{
 };
 
 /// A Git command that runs in `directory` with the user's normal
-/// configuration and none of the caller's `GIT_*` overrides.
+/// configuration and none of the caller's `GIT_*` overrides except SSH and
+/// askpass.
 fn command(directory: &Path) -> Result<Command, String> {
     let mut cmd = Command::new(crate::platform::git_executable()?);
-    for (key, _) in std::env::vars_os() {
-        if key
-            .to_string_lossy()
-            .to_ascii_uppercase()
-            .starts_with("GIT_")
-        {
-            cmd.env_remove(key);
-        }
-    }
+    drop_inherited_git_vars(&mut cmd);
     untranslated_messages(&mut cmd);
     #[cfg(test)]
     {

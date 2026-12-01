@@ -1979,3 +1979,24 @@ fn a_changed_worktree_gets_a_history_row_above_its_head() {
     assert_eq!(rows[wip].subject, "WIP on old");
     assert_eq!(rows[wip].body_preview, "1 modified");
 }
+
+#[test]
+fn inherited_git_vars_are_dropped_except_ssh_and_askpass() {
+    for kept in [
+        "GIT_SSH",
+        "git_ssh_command",
+        "GIT_SSH_VARIANT",
+        "GIT_ASKPASS",
+    ] {
+        assert!(!is_dropped_git_var(kept), "{kept}");
+    }
+    for dropped in [
+        "GIT_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_CONFIG_PARAMETERS",
+        "GIT_SSH_X",
+    ] {
+        assert!(is_dropped_git_var(dropped), "{dropped}");
+    }
+    assert!(!is_dropped_git_var("SSH_AUTH_SOCK"));
+}
