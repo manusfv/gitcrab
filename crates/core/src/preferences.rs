@@ -29,6 +29,9 @@ pub struct Preferences {
     pub compact_diff: bool,
     pub always_show_file_actions: bool,
     pub collapsed: BTreeSet<String>,
+    /// Heights of open sidebar sections the user resized, keyed like
+    /// `collapsed` by repository and section.
+    pub section_heights: BTreeMap<String, f32>,
     pub recent: Vec<String>,
     /// Column layout for repositories without their own saved layout.
     /// Older versions saved one layout for every repository here.
@@ -89,6 +92,7 @@ impl Default for Preferences {
             compact_diff: false,
             always_show_file_actions: true,
             collapsed: Default::default(),
+            section_heights: Default::default(),
             recent: vec![],
             history_columns: Default::default(),
             repository_columns: Default::default(),
@@ -163,6 +167,8 @@ impl Preferences {
             .values_mut()
             .for_each(HistoryColumns::normalize);
         self.window = self.window.and_then(WindowSize::normalized);
+        self.section_heights
+            .retain(|_, height| height.is_finite() && *height > 0.);
         self.skipped_update = self
             .skipped_update
             .take()
@@ -226,6 +232,11 @@ impl Preferences {
             if previous.repository_columns.get(repository) != Some(columns) {
                 self.repository_columns
                     .insert(repository.clone(), columns.clone());
+            }
+        }
+        for (key, height) in &edited.section_heights {
+            if previous.section_heights.get(key) != Some(height) {
+                self.section_heights.insert(key.clone(), *height);
             }
         }
         for key in previous.collapsed.difference(&edited.collapsed) {
@@ -506,6 +517,23 @@ mod tests {
         assert_eq!(shared.columns_for("two"), two);
         assert_eq!(shared.columns_for("three"), legacy);
         assert_eq!(shared.history_columns, legacy);
+    }
+
+    #[test]
+    fn section_heights_merge_per_section_and_drop_invalid_values() {
+        let previous = Preferences::default();
+        let mut edited = previous.clone();
+        edited.section_heights.insert("one|".into(), 200.);
+        let mut shared = previous.clone();
+        shared.section_heights.insert("two|".into(), 150.);
+        shared.merge_tab_changes(&previous, &edited);
+        assert_eq!(shared.section_heights.get("one|"), Some(&200.));
+        assert_eq!(shared.section_heights.get("two|"), Some(&150.));
+
+        shared.section_heights.insert("bad|".into(), f32::NAN);
+        shared.section_heights.insert("zero|".into(), 0.);
+        shared.normalize();
+        assert_eq!(shared.section_heights.len(), 2);
     }
 
     #[test]
