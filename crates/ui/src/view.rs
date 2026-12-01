@@ -39,7 +39,7 @@ use gpui::component::{
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState, Textarea, TextareaState},
     menu::DropdownMenu,
-    resizable::{h_resizable, resizable_panel},
+    resizable::{h_resizable, resizable_panel, v_resizable},
     tooltip::Tooltip,
     Selectable, Sizable, Theme, WindowExt,
 };
