@@ -29,8 +29,7 @@ pub struct Preferences {
     pub compact_diff: bool,
     pub always_show_file_actions: bool,
     pub collapsed: BTreeSet<String>,
-    /// Heights of open sidebar sections the user resized, keyed like
-    /// `collapsed` by repository and section.
+    /// Keyed like `collapsed`.
     pub section_heights: BTreeMap<String, f32>,
     pub recent: Vec<String>,
     /// Column layout for repositories without their own saved layout.

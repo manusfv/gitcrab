@@ -24,7 +24,6 @@ const ENTRY_INDENT: f32 = 18.;
 const MIN_SECTION_BODY: f32 = 2. * ROW_HEIGHT;
 
 struct SidebarSection {
-    /// Collapsed-state key, which also keys the saved height.
     key: String,
     collapsed: bool,
     body: Div,
@@ -281,11 +280,8 @@ impl GitCrab {
             })
     }
 
-    /// Stacks the sections as GitKraken does: dragging the line above an open
-    /// section resizes it against its neighbours, each open section keeps the
-    /// height it was given, the last one takes what is left, and a collapsed
-    /// section rides along under the open one above it. Open sections nobody
-    /// resized share the leftover height evenly.
+    /// Resizable like GitKraken's: a collapsed section rides along under the
+    /// open one above it, and the last open section takes what is left.
     fn sidebar_sections(&self, sections: Vec<SidebarSection>, cx: &mut Context<Self>) -> Div {
         let stack = div().flex_1().min_h_0().flex().flex_col();
         let Some(first_open) = sections.iter().position(|s| !s.collapsed) else {
