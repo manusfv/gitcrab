@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 type ClickHandler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type MenuBuilder = Rc<dyn Fn(&mut Window, &mut App) -> super::ContextMenu>;
+type HoverHandler = Box<dyn Fn(&bool, &mut Window, &mut App)>;
 
 /// One row of a list.
 ///
@@ -45,6 +46,7 @@ pub struct ListRow {
     group: Option<SharedString>,
     focus: Option<FocusHandle>,
     on_click: Option<ClickHandler>,
+    on_hover: Option<HoverHandler>,
     menu: Option<MenuBuilder>,
     style: StyleRefinement,
 }
@@ -73,6 +75,7 @@ impl ListRow {
             group: None,
             focus: None,
             on_click: None,
+            on_hover: None,
             menu: None,
             style: StyleRefinement::default(),
         }
@@ -191,6 +194,11 @@ impl ListRow {
         handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_click = Some(Box::new(handler));
+        self
+    }
+    /// Called with `true` when the pointer enters the row and `false` when it leaves.
+    pub fn on_hover(mut self, handler: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.on_hover = Some(Box::new(handler));
         self
     }
     /// Opens a context menu on right-click. The row keeps its hover fill
@@ -317,6 +325,7 @@ impl RenderOnce for ListRow {
             .id(ElementId::Name(row_id))
             .when_some(self.group, |row, group| row.group(group))
             .when_some(self.focus, |row, focus| row.track_focus(&focus))
+            .when_some(self.on_hover, |row, handler| row.on_hover(handler))
             .w_full()
             .h(scaled(self.height))
             .flex_none()
