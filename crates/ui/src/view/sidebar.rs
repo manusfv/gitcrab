@@ -765,8 +765,16 @@ impl GitCrab {
                     .tooltip(tooltip)
                     .context_menu({
                         let view = view.downgrade();
-                        let (worktree, snapshot) = (worktree.clone(), s.clone());
-                        move |w, _| worktree_menu(view.clone(), &worktree, &snapshot, w)
+                        let worktree = worktree.clone();
+                        move |w, cx| {
+                            let snapshot = view
+                                .upgrade()
+                                .and_then(|v| v.read(cx).state.snapshot.as_ref());
+                            match snapshot {
+                                Some(s) => worktree_menu(view.clone(), &worktree, s, w),
+                                None => ContextMenu::new(),
+                            }
+                        }
                     });
                 rows = rows.child(if can_open {
                     row.on_click(move |e: &ClickEvent, w, cx| {
