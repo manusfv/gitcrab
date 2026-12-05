@@ -1,26 +1,26 @@
 {
-  "version": "0.1.0-alpha.9",
-  "notes": "### macOS signing\n- macOS macos-arm64: unsigned (not notarized)\n- macOS macos-x86_64: unsigned (not notarized)\n\nVerify downloads with `sha256sum -c SHA256SUMS --ignore-missing`.\n\n\n## What's Changed\n* fix: keep SSH variables, fetch all tags, and make pruning a preference by @manusfv in https://github.com/manusfv/gitcrab/pull/47\n* fix: keep history scrolling smooth with tens of thousands of branches by @manusfv in https://github.com/manusfv/gitcrab/pull/49\n* ci: cache Rust builds for pull requests by @manusfv in https://github.com/manusfv/gitcrab/pull/52\n* fix: load older history pages without a full ref read by @manusfv in https://github.com/manusfv/gitcrab/pull/50\n* chore: bump version to 0.1.0-alpha.9 by @manusfv in https://github.com/manusfv/gitcrab/pull/53\n* ci(release): make AppRun executable for everyone before packaging the AppImage by @manusfv in https://github.com/manusfv/gitcrab/pull/54\n\n\n**Full Changelog**: https://github.com/manusfv/gitcrab/compare/v0.1.0-alpha.8...v0.1.0-alpha.9\n",
-  "pub_date": "2026-12-05T18:06:53Z",
+  "version": "0.1.0-alpha.10",
+  "notes": "### macOS signing\n- macOS macos-arm64: unsigned (not notarized)\n- macOS macos-x86_64: unsigned (not notarized)\n\nVerify downloads with `sha256sum -c SHA256SUMS --ignore-missing`.\n\n\n## What's Changed\n* fix: stretch the status bar across the window by @manusfv in https://github.com/manusfv/gitcrab/pull/55\n\n\n**Full Changelog**: https://github.com/manusfv/gitcrab/compare/v0.1.0-alpha.9...v0.1.0-alpha.10\n",
+  "pub_date": "2026-12-05T19:43:53Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.9/gitcrab-windows-x86_64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDF0b3ZsVjI2L29xNm9wcGVGSDloMmNsMlZLb3NXdG82aU1MQ040a3FCcFNlWFlOellHNFZlUHlRUk41LzYvUlJadU84YTdSMTgxMXZKMGF3cGFmZWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDkxNTAwCWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS45X3g2NC1zZXR1cC5leGUKK1M1QjRaTDJwSHFkUEpmSkpXWGluV1pDRGtXMWdOOWpZZEd1VDQrVWZLOUF6cGpKZ2Q2LzBwYVFIYVNwVnUxZG1wMDNESDVDdzRiamZDemlFZ3BOQ1E9PQo=",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.10/gitcrab-windows-x86_64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDQzMEUxc0JZU09iOW0zMzBBbUVlbnNaWDc2RFFoZUZTRVZla0w5RE54UnBjUTR1OE5nNUlQaXA1TjNieC8wSzJUNXVtcngyQ016SGhPMUxvS0E5dndzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk1ODc3CWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS4xMF94NjQtc2V0dXAuZXhlCkEvazJJbmxsR1NUVVd6MTlxaGdnYmdOL2RMTmd2NzBqdWsrQUMvSUloYkhFWEQ3aFVOdW5tUVorczFlYnZkaUVEeUhjMVp5WHlKT2RkYUpFSFZZWEJnPT0K",
       "format": "nsis"
     },
     "linux-x86_64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.9/gitcrab-linux-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWHhDWVQ5bTRza3Q4anlNT3B3UGRaUEhXOWJ3blRGUERqNlh6cGF5U25qRER1UmJZVktWa0VjQzZLZVBUcDhGUSs1OTN5RFNXbkRmQ0hXakZEUHdVN1FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDkxMzcyCWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS45X3g4Nl82NC5BcHBJbWFnZQpMcUZXbDB4S0RqYkJ2Y2MwaTJaeXRqVlJTRDMxUFJZc2NTaStxMWhaSm5MSnFsYmRRNWE0WStFVWc4M3lwblk2ZWlERnlYR2tLYjZ0ZURkV3g5bnNBQT09Cg==",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.10/gitcrab-linux-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWHhSbUNIZXBEOGJ1cUNrSEVST05aMzhqVU5zZll4aHAvYzhuMlhXS0RSbmNtZ2hQcHpoTFVwcTdGSjF2eW5mTFFJVEFsMGM5My9Ic21GTzZjWWpDVGdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk1NTY1CWZpbGU6Z2l0Y3JhYl8wLjEuMC1hbHBoYS4xMF94ODZfNjQuQXBwSW1hZ2UKQ2ptZGcxY2xoV3ZpNE9VZ1R5MC9XRUl3eStWNmxaUmlZL25FcEpRbXVLUW43MlRvOEVhYjJyM2E0Ri94R2lnVnVoR0tUMnF6cGRVcFBtaVEyNitDQXc9PQo=",
       "format": "appimage"
     },
     "macos-aarch64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.9/gitcrab-macos-arm64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDE4UWxyRXFZWE5XRUsybklnRG5tTnBMaGFuamh6NVdGZW1jTDhsd3Mva1I1Z1NjRDAweVhVK2xjVjc1NnM0WXQ5RU9UQUpUcWdJQTdBODFQamZyMmdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDkxNTE5CWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6CkJWcEFSa1BYZjNTc1dydFVMb2pLcGlNWHBrZlNPNEZpZjlrM2k5QUJwWkZlV0xzQVU4S3BjQkgwMnBMVmdBanlFQ2w4OVY0M0lCYjNFZWJBSkpGb0FRPT0K",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.10/gitcrab-macos-arm64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDBkRklOVFNrM1ZtdlU2K05zY0xSRGRTUFYwWDdVWW5tT0xSMGo1dm5nS0dsQW5YSk51Y21Hc3EzbU81NXVGaHU4WmdrQUV6Z09jbnJQd3ByVGovdndnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk1NzI3CWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6CkhDVDQ1czd5MU5IZkdKVjRGSWJXcDUwcTdGTGdwUnBYK3pYaUlhNFg1eWlGSG5RWEdlQk9qYlNBWURDdWRSZG9vYTBjZmdvcXB1bUdzbmlEelhnVUNRPT0K",
       "format": "app"
     },
     "macos-x86_64": {
-      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.9/gitcrab-macos-x86_64.app.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDRrbjZ3cnBLcllzNDRJcEtqMXZkbDRKSFh3cnhlRm1MM01ockMrVEtTa1JCWXB6Tk1IVW1nckNnMk9ST1ZtTDBzOExiUVhyaUdlcitNUlhFMjR0K0F3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDkzOTgxCWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6CkdRZjRHL3pXUG1yZmFjWnArNUMxUGt0Qm5pZ1lSYkZRVU1pTjk2VUdSL1dMTlU3dkU4cWNRUFJKZGErMnNTUGJ4cC9QZ2JTL3Z0WXU0QXErZ01wQ0FBPT0K",
+      "url": "https://github.com/manusfv/gitcrab/releases/download/v0.1.0-alpha.10/gitcrab-macos-x86_64.app.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIGNhcmdvLXBhY2thZ2VyIHNlY3JldCBrZXkKUlVRTzBIeVRQTWFWWDJpQUp4NFJKK1l5QnJpRWF6TkRLQlJwQkJvKzJHclNTOFR6OTNMWmNtMTA1MVVUSkRxdWhwU29aNVJ2U0RPdTU2bVI0MHpGdHBVcDNrZUJURUtFNWdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk5Nzg2CWZpbGU6R2l0Q3JhYi5hcHAudGFyLmd6ClZ2V1N5ckhMZDU4SkdLNi9RZzd2NEpYcVQ0TzN0QmM3UTFqYTM2NE5BZDRvbDFXRVFiNlVPd0oxN2xOU0lWQWlla0xqTE1nekZ1SEkwQ3l6NEhYckRBPT0K",
       "format": "app"
     }
   }
