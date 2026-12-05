@@ -99,9 +99,8 @@ jobs:
           rustup toolchain install "${env:RUST_VERSION}-${{ matrix.target }}" --profile minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "RUSTUP_TOOLCHAIN=${env:RUST_VERSION}-${{ matrix.target }}" >> $env:GITHUB_ENV
-      # Restores the cache the checks workflow saves on main; a tag's own cache
-      # would only serve re-runs. rust-cache hashes CARGO_* and RUST* variables
-      # into the key, so keep this job's set equal to the checks job's.
+      # rust-cache hashes CARGO_* and RUST* variables into the key; keep them equal
+      # to the checks job's so this restores the cache main saves.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ${{ matrix.target }}
