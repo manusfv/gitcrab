@@ -51,8 +51,9 @@ impl GitWorker for service::Service {
         &self,
         epoch: u32,
         sequence: u32,
+        prune: bool,
     ) -> Result<oneshot::Receiver<Response>, String> {
-        service::Service::fetch_in_background(self, epoch, sequence)
+        service::Service::fetch_in_background(self, epoch, sequence, prune)
     }
 }
 

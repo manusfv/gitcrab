@@ -246,18 +246,19 @@ pub fn file_action(
 /// A disabled action is greyed out, shows a not-allowed cursor and keeps its
 /// tooltip, so the reason it cannot run stays discoverable.
 ///
-/// A `loading` action is the one Git is running: its icon becomes a spinner
-/// and it keeps full strength while the other actions dim.
+/// The action Git is running gets a `spinner`, a [`SpinnerView`], in
+/// place of its icon, and keeps full strength while the other actions dim.
 pub fn toolbar_command(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     glyph: &str,
     disabled: bool,
-    loading: bool,
+    spinner: Option<AnyElement>,
     labelled: bool,
     caret: bool,
 ) -> Button {
     let label = label.into();
+    let loading = spinner.is_some();
     let disabled = disabled || loading;
     Button::new(id)
         .ghost()
@@ -283,12 +284,9 @@ pub fn toolbar_command(
                         .flex()
                         .items_center()
                         .gap(px(2.))
-                        .map(|row| {
-                            if loading {
-                                row.child(spinner(px(COMMAND_ICON_SIZE)))
-                            } else {
-                                row.child(icon(glyph).size(px(COMMAND_ICON_SIZE)))
-                            }
+                        .map(|row| match spinner {
+                            Some(spinner) => row.child(spinner),
+                            None => row.child(icon(glyph).size(px(COMMAND_ICON_SIZE))),
                         })
                         .when(caret, |row| row.child(icon("down").size(px(CARET_SIZE)))),
                 )
@@ -300,6 +298,30 @@ pub fn toolbar_command(
                     )
                 }),
         )
+}
+
+/// A spinner drawn as its own view, for [`toolbar_command`].
+///
+/// A spinner's animation redraws the view it is drawn in on every frame. The
+/// toolbar's is the whole tab, whose sidebar, history and inspector panes
+/// would all redraw with it. The owner keeps this entity in a field rather
+/// than in keyed window state, which would pass each frame on to the owner.
+pub struct SpinnerView {
+    size: Pixels,
+}
+
+impl SpinnerView {
+    pub fn toolbar() -> Self {
+        Self {
+            size: px(COMMAND_ICON_SIZE),
+        }
+    }
+}
+
+impl Render for SpinnerView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        spinner(self.size)
+    }
 }
 
 /// A loader that turns at a steady pace while work runs. It stands still

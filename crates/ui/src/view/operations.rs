@@ -37,7 +37,7 @@ pub(super) const LOADER_DELAY: std::time::Duration = std::time::Duration::from_m
 /// its own and lives in the Pull menu, so it spins Pull.
 pub(super) fn loading_command(action: &Action) -> Option<Command> {
     match action {
-        Action::Fetch => Some(Command::Pull),
+        Action::Fetch { .. } => Some(Command::Pull),
         Action::Operation { reviewed } => operation_command(&reviewed.op),
         Action::RunOperation { op, .. } | Action::ReviewOperation { op, .. } => {
             operation_command(op)

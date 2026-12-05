@@ -1,9 +1,11 @@
 name: Checks
 
-# Pull requests into main run the checks and a release build on Windows,
-# Linux and macOS.
+# Pull requests into main run the checks on Windows, Linux and Apple silicon
+# macOS. Pushes to main and manual runs add Intel macOS and a release build.
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -55,16 +57,19 @@ jobs:
 
   native:
     name: ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    # Not a matrix include: GitHub re-adds an include entry that exclude removed.
+    runs-on: >-
+      ${{ fromJSON('{"x86_64-pc-windows-msvc":"windows-2025","x86_64-unknown-linux-gnu":"ubuntu-24.04",
+      "aarch64-apple-darwin":"macos-26","x86_64-apple-darwin":"macos-26-intel"}')[matrix.target] }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: windows-2025, target: x86_64-pc-windows-msvc }
-          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-gnu }
-          - { runner: macos-26, target: aarch64-apple-darwin }
-          - { runner: macos-26-intel, target: x86_64-apple-darwin }
+        target: [x86_64-pc-windows-msvc, x86_64-unknown-linux-gnu, aarch64-apple-darwin, x86_64-apple-darwin]
+        # The Intel Mac runner is the slowest and no code differs by CPU, so pull
+        # requests rely on the Apple silicon job.
+        exclude:
+          - target: ${{ github.event_name == 'pull_request' && 'x86_64-apple-darwin' || 'none' }}
     env:
       RUST_VERSION: ${{ inputs.rust_version || '1.99.1' }}
       CARGO_INCREMENTAL: "0"
@@ -99,6 +104,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "RUSTUP_TOOLCHAIN=${env:RUST_VERSION}-${{ matrix.target }}" >> $env:GITHUB_ENV
           git --version
+      # Only main saves: the 10 GB cache limit cannot hold one per pull request.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ${{ matrix.target }}
+          save-if: ${{ github.event_name == 'push' }}
       - name: Crate boundaries
         # Core stays free of UI and I/O; the UI reaches I/O only through core's traits.
         # The core tests run in the next step.
@@ -120,6 +130,7 @@ jobs:
           Check core @('test', '--locked', '-p', 'gitcrab-core')
           Check native @('test', '--locked', '--workspace', '--all-features', '--exclude', 'gitcrab-core')
       - name: Release build
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $env:GITCRAB_BUILD_REVISION = git rev-parse HEAD

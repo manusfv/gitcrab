@@ -31,6 +31,9 @@ struct SidebarSection {
 
 type EntryClick = Rc<dyn Fn(&mut GitCrab, &ClickEvent, &mut Window, &mut Context<GitCrab>)>;
 type EntryMenu = Rc<dyn Fn(&mut Window, &mut App) -> ContextMenu>;
+/// Builds the entry at an index of a section's shown labels, only once its
+/// row scrolls into view. `None` once the snapshot no longer has it.
+type EntryBuilder = Rc<dyn Fn(&GitCrab, usize, &mut Context<GitCrab>) -> Option<TreeEntry>>;
 
 /// A worktree's uncommitted changes: added,
 /// modified and deleted counts, each only when there are some.
@@ -185,8 +188,6 @@ fn command_menu(view: Entity<GitCrab>, commands: &'static [Command]) -> EntryMen
 
 /// One leaf of a slash-separated reference tree (branch, remote ref or tag).
 struct TreeEntry {
-    /// Slash-separated name; every segment but the last becomes a folder row.
-    label: String,
     id: String,
     glyph: &'static str,
     current: bool,
@@ -247,15 +248,7 @@ impl GitCrab {
     /// One reference section. An open section fills its slot from
     /// [`Self::sidebar_sections`] and scrolls on its own, so every section
     /// header stays in view.
-    fn sidebar_section(
-        &self,
-        id: &'static str,
-        header: ListRow,
-        collapsed: bool,
-        body: impl IntoElement,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Div {
+    fn sidebar_section(&self, header: ListRow, collapsed: bool, body: impl IntoElement) -> Div {
         div()
             .flex()
             .flex_col()
@@ -268,16 +261,48 @@ impl GitCrab {
             })
             .child(divider())
             .child(header)
-            .when(!collapsed, |section| {
-                section.child(
-                    scroll_area(
-                        id,
-                        &scroll_handle(window, cx, id),
-                        div().id(id).flex_1().child(body),
-                    )
-                    .flex_1(),
-                )
+            .when(!collapsed, |section| section.child(body))
+    }
+
+    /// A section body of `count` rows of [`ROW_HEIGHT`] that builds only the
+    /// rows in view, so a section costs what a screenful does however many
+    /// rows it holds.
+    fn virtual_rows(
+        &self,
+        id: &'static str,
+        count: usize,
+        row: impl Fn(&Self, usize, &mut Context<Self>) -> AnyElement + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let scroll = window
+            .use_keyed_state(SharedString::from(format!("{id}-list")), cx, |_, _| {
+                UniformListScrollHandle::new()
             })
+            .read(cx)
+            .clone();
+        let overflowing = overflows_vertically(&scroll);
+        let weak = cx.weak_entity();
+        track_overflow(div(), &scroll, overflowing)
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                uniform_list(id, count, move |range, _, cx| {
+                    weak.update(cx, |v, cx| range.map(|i| row(v, i, cx)).collect::<Vec<_>>())
+                        .unwrap_or_default()
+                })
+                .pb_1()
+                .when(overflowing, |list| list.pr(SCROLLBAR_GUTTER))
+                .track_scroll(&scroll)
+                .size_full(),
+            )
+            .child(scrollbar_overlay(id, &scroll))
+    }
+
+    /// Holds a row's place while the snapshot it was listed from is replaced.
+    fn missing_row() -> AnyElement {
+        div().h(scaled(ROW_HEIGHT)).into_any_element()
     }
 
     /// Resizable: a collapsed section rides along under the
@@ -342,103 +367,285 @@ impl GitCrab {
     }
 
     /// Folder rows and leaf rows for one reference kind, indented per depth.
-    fn sidebar_tree(
+    ///
+    /// `labels` are slash-separated names; every segment but the last becomes
+    /// a folder row. Only rows in view are built, so a section of tens of
+    /// thousands of references costs what a screenful does.
+    #[allow(clippy::too_many_arguments)]
+    fn sidebar_tree<'a>(
         &self,
+        id: &'static str,
         scope: &str,
-        entries: Vec<TreeEntry>,
+        labels: impl IntoIterator<Item = &'a str>,
         filtering: bool,
+        entry: EntryBuilder,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let mut tree = div().flex().flex_col().min_w_0().pb_1();
         let rows = tree_rows(
             &self.state.path,
             scope,
-            entries.iter().map(|entry| entry.label.as_str()),
+            labels,
             &self.preferences.collapsed,
             filtering,
         );
-        let mut entries: Vec<Option<TreeEntry>> = entries.into_iter().map(Some).collect();
-        for row in rows {
-            let (index, depth, leaf) = match row {
-                TreeRow::Folder {
-                    key,
-                    depth,
-                    name,
-                    path: _,
-                    collapsed,
-                } => {
-                    tree = tree.child(
-                        ListRow::new(SharedString::from(format!("folder-{key}")))
-                            .height(ROW_HEIGHT)
-                            .inset(INSET)
-                            .indent(FOLDER_INDENT + (depth - 1) as f32 * INDENT)
-                            .tab_stop(!self.settings_open)
-                            .foreground(Role::TextSecondary)
-                            .leading(disclosure(collapsed))
-                            .leading(
-                                icon("folder")
-                                    .size(px(ICON_SIZE))
-                                    .text_role(Role::TextMuted),
-                            )
-                            .label(format!("{name}/"))
-                            .on_click(cx.listener(move |v, _, w, cx| {
-                                Self::toggle_collapsed(v, &key, w, cx)
-                            })),
-                    );
-                    continue;
-                }
-                TreeRow::Leaf { index, depth, name } => (index, depth, name),
-            };
-            let Some(entry) = entries[index].take() else {
-                continue;
-            };
-            let TreeEntry {
-                id,
-                glyph,
-                current,
-                previewed,
-                tooltip,
-                on_click,
-                menu,
-                ..
-            } = entry;
-            let lead = if previewed { "eye" } else { glyph };
-            tree = tree.child(
-                ListRow::new(SharedString::from(id))
+        self.virtual_rows(
+            id,
+            rows.len(),
+            move |v, i, cx| v.sidebar_tree_row(&rows[i], &entry, cx),
+            window,
+            cx,
+        )
+    }
+
+    fn sidebar_tree_row(
+        &self,
+        row: &TreeRow,
+        entry: &EntryBuilder,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (index, depth, leaf) = match row {
+            TreeRow::Folder {
+                key,
+                depth,
+                name,
+                path: _,
+                collapsed,
+            } => {
+                let key = key.clone();
+                return ListRow::new(SharedString::from(format!("folder-{key}")))
                     .height(ROW_HEIGHT)
                     .inset(INSET)
-                    .indent(ENTRY_INDENT + depth as f32 * INDENT)
+                    .indent(FOLDER_INDENT + (depth - 1) as f32 * INDENT)
                     .tab_stop(!self.settings_open)
-                    .foreground(if current || previewed {
-                        Role::TextDefault
-                    } else {
-                        Role::TextMuted
-                    })
-                    .leading(icon(lead).size(px(ICON_SIZE)).text_role(if previewed {
-                        Role::ActionPrimary
-                    } else {
-                        Role::TextMuted
-                    }))
-                    .label(leaf)
-                    .when(current, |row| {
-                        row.trailing(
-                            icon("check")
-                                .size(px(ICON_SIZE))
-                                .text_role(Role::StatusSuccessFg),
-                        )
-                        .font_weight(FontWeight::SEMIBOLD)
-                    })
-                    .when(current && !previewed, |row| {
-                        row.background(Role::StatusSuccessBg)
-                    })
-                    .when(previewed, |row| row.font_weight(FontWeight::SEMIBOLD))
-                    .highlighted(previewed)
-                    .tooltip(tooltip)
-                    .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| on_click(v, e, w, cx)))
-                    .context_menu(move |w, cx| menu(w, cx)),
-            );
+                    .foreground(Role::TextSecondary)
+                    .leading(disclosure(*collapsed))
+                    .leading(
+                        icon("folder")
+                            .size(px(ICON_SIZE))
+                            .text_role(Role::TextMuted),
+                    )
+                    .label(format!("{name}/"))
+                    .on_click(
+                        cx.listener(move |v, _, w, cx| Self::toggle_collapsed(v, &key, w, cx)),
+                    )
+                    .into_any_element();
+            }
+            TreeRow::Leaf { index, depth, name } => (*index, *depth, name.clone()),
+        };
+        let Some(TreeEntry {
+            id,
+            glyph,
+            current,
+            previewed,
+            tooltip,
+            on_click,
+            menu,
+        }) = entry(self, index, cx)
+        else {
+            return Self::missing_row();
+        };
+        let lead = if previewed { "eye" } else { glyph };
+        ListRow::new(SharedString::from(id))
+            .height(ROW_HEIGHT)
+            .inset(INSET)
+            .indent(ENTRY_INDENT + depth as f32 * INDENT)
+            .tab_stop(!self.settings_open)
+            .foreground(if current || previewed {
+                Role::TextDefault
+            } else {
+                Role::TextMuted
+            })
+            .leading(icon(lead).size(px(ICON_SIZE)).text_role(if previewed {
+                Role::ActionPrimary
+            } else {
+                Role::TextMuted
+            }))
+            .label(leaf)
+            .when(current, |row| {
+                row.trailing(
+                    icon("check")
+                        .size(px(ICON_SIZE))
+                        .text_role(Role::StatusSuccessFg),
+                )
+                .font_weight(FontWeight::SEMIBOLD)
+            })
+            .when(current && !previewed, |row| {
+                row.background(Role::StatusSuccessBg)
+            })
+            .when(previewed, |row| row.font_weight(FontWeight::SEMIBOLD))
+            .highlighted(previewed)
+            .tooltip(tooltip)
+            .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| on_click(v, e, w, cx)))
+            .context_menu(move |w, cx| menu(w, cx))
+            .into_any_element()
+    }
+
+    fn worktree_row(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(worktree) = self
+            .state
+            .snapshot
+            .as_ref()
+            .and_then(|s| s.worktrees.get(index))
+        else {
+            return Self::missing_row();
+        };
+        let path = worktree.path.display().to_string();
+        let can_open = !worktree.current && !worktree.prunable;
+        let mut tooltip = display_path(&path);
+        if worktree.prunable {
+            tooltip.push_str(" (missing)");
         }
-        tree
+        let row = ListRow::new(SharedString::from(format!("worktree-{path}")))
+            .height(ROW_HEIGHT)
+            .inset(INSET)
+            .indent(ENTRY_INDENT)
+            .tab_stop(!self.settings_open)
+            .foreground(if worktree.current {
+                Role::TextDefault
+            } else {
+                Role::TextMuted
+            })
+            .leading(
+                icon("folder-git-2")
+                    .size(px(ICON_SIZE))
+                    .text_role(Role::TextMuted),
+            )
+            .content(
+                div()
+                    .flex()
+                    .gap_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .max_w_full()
+                            .truncate()
+                            .child(worktree.label()),
+                    )
+                    .when_some(
+                        if worktree.prunable {
+                            Some("missing".to_owned())
+                        } else {
+                            worktree.detail()
+                        },
+                        |content, folder| {
+                            content.child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_role(Role::TextMuted)
+                                    .child(folder),
+                            )
+                        },
+                    ),
+            )
+            .when_some(
+                worktree.changes.filter(|c| !c.is_empty()),
+                |row, changes| row.trailing(change_counts(changes)),
+            )
+            .when(worktree.locked, |row| {
+                row.trailing(icon("lock").size(px(ICON_SIZE)).text_role(Role::TextMuted))
+            })
+            .when(worktree.current, |row| {
+                row.trailing(
+                    icon("check")
+                        .size(px(ICON_SIZE))
+                        .text_role(Role::StatusSuccessFg),
+                )
+                .font_weight(FontWeight::SEMIBOLD)
+                .background(Role::StatusSuccessBg)
+            })
+            .tooltip(tooltip)
+            .context_menu({
+                // Reads the snapshot as the menu opens, so no row holds a copy.
+                let view = cx.weak_entity();
+                let worktree = worktree.clone();
+                move |w, cx| {
+                    let Some(entity) = view.upgrade() else {
+                        return ContextMenu::new();
+                    };
+                    match &entity.read(cx).state.snapshot {
+                        Some(snapshot) => worktree_menu(view.clone(), &worktree, snapshot, w),
+                        None => ContextMenu::new(),
+                    }
+                }
+            });
+        if can_open {
+            row.on_click(move |e: &ClickEvent, w, cx| {
+                if e.click_count() == 2 {
+                    w.dispatch_action(Box::new(OpenRecent(path.clone())), cx);
+                }
+            })
+            .into_any_element()
+        } else {
+            row.into_any_element()
+        }
+    }
+
+    fn stash_row(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(stash) = self
+            .state
+            .snapshot
+            .as_ref()
+            .and_then(|s| s.stashes.get(index))
+        else {
+            return Self::missing_row();
+        };
+        let id = stash.id.clone();
+        let selected = self.state.selected.as_ref() == Some(&stash.id);
+        let (own, branch) = stash.parts();
+        let tooltip = match (own, branch) {
+            (_, None) => own.to_owned(),
+            ("", Some(branch)) => format!("On: {branch}"),
+            (_, Some(branch)) => format!("{own} on: {branch}"),
+        };
+        let name = div()
+            .flex()
+            .gap_1()
+            .min_w_0()
+            .when(!own.is_empty(), |name| {
+                name.child(
+                    div()
+                        .flex_shrink_0()
+                        .max_w_full()
+                        .truncate()
+                        .child(own.to_owned()),
+                )
+            })
+            .when_some(branch, |name, branch| {
+                name.child(div().flex_none().child("on:")).child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::NORMAL)
+                        .text_size(scaled(TEXT_SIZE_SMALL))
+                        .text_role(Role::TextMuted)
+                        // The dark theme's disabled grey equals muted.
+                        .opacity(0.7)
+                        .child(branch.to_owned()),
+                )
+            });
+        ListRow::new(SharedString::from(format!("stash-{id}")))
+            .height(ROW_HEIGHT)
+            .inset(INSET)
+            .indent(ENTRY_INDENT)
+            .tab_stop(!self.settings_open)
+            .foreground(Role::TextMuted)
+            .leading(icon("stash").size(px(ICON_SIZE)).text_role(Role::TextMuted))
+            .content(name)
+            .highlighted(selected)
+            .tooltip(tooltip)
+            .on_click(cx.listener(move |v, _, w, cx| v.activate_commit(id.clone(), w, cx)))
+            .context_menu({
+                let view = cx.weak_entity();
+                let stash = stash.clone();
+                move |w, _| stash_menu(view.clone(), &stash, w)
+            })
+            .into_any_element()
     }
 
     pub(super) fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -521,49 +728,43 @@ impl GitCrab {
                 &self.preferences.collapsed,
                 &filter,
             );
-            let entries = local
-                .visible
-                .iter()
-                .map(|&index| {
-                    let name = s.branches[index].name.clone();
-                    let current = s.checked_out_branch() == Some(name.as_str());
-                    let previewed = self.state.is_previewing(ReferenceKind::LocalBranch, &name);
-                    let menu = reference_menu(
-                        view.clone(),
-                        MenuReference {
-                            kind: ReferenceKind::LocalBranch,
-                            target: name.clone(),
-                            label: name.clone(),
-                            tip: s.branches[index].tip.clone(),
-                            checked_out: current,
-                        },
-                    );
-                    TreeEntry {
-                        menu,
+            let shown_branches = Rc::new(local.visible.clone());
+            let local_entry: EntryBuilder = Rc::new(move |v, i, cx| {
+                let s = v.state.snapshot.as_ref()?;
+                let branch = s.branches.get(*shown_branches.get(i)?)?;
+                let name = branch.name.clone();
+                let current = s.checked_out_branch() == Some(name.as_str());
+                let previewed = v.state.is_previewing(ReferenceKind::LocalBranch, &name);
+                let menu = reference_menu(
+                    cx.entity(),
+                    MenuReference {
+                        kind: ReferenceKind::LocalBranch,
+                        target: name.clone(),
                         label: name.clone(),
-                        id: format!("local-branch-{name}"),
-                        glyph: "branch",
-                        current,
-                        previewed,
-                        tooltip: name.clone(),
-                        on_click: Rc::new(move |v, e, w, cx| {
-                            let held = v.state.snapshot.as_ref().and_then(|s| {
-                                gitcrab_core::worktree::holding(s, &name)
-                                    .map(|w| w.path.display().to_string())
-                            });
-                            match (e.click_count(), held) {
-                                (2, Some(path)) => {
-                                    w.dispatch_action(Box::new(OpenRecent(path)), cx)
-                                }
-                                (2, None) => {
-                                    v.run_operation(Operation::Checkout, name.clone(), w, cx)
-                                }
-                                _ => v.preview_ref(ReferenceKind::LocalBranch, &name, w, cx),
-                            }
-                        }),
-                    }
+                        tip: branch.tip.clone(),
+                        checked_out: current,
+                    },
+                );
+                Some(TreeEntry {
+                    menu,
+                    id: format!("local-branch-{name}"),
+                    glyph: "branch",
+                    current,
+                    previewed,
+                    tooltip: name.clone(),
+                    on_click: Rc::new(move |v, e, w, cx| {
+                        let held = v.state.snapshot.as_ref().and_then(|s| {
+                            gitcrab_core::worktree::holding(s, &name)
+                                .map(|w| w.path.display().to_string())
+                        });
+                        match (e.click_count(), held) {
+                            (2, Some(path)) => w.dispatch_action(Box::new(OpenRecent(path)), cx),
+                            (2, None) => v.run_operation(Operation::Checkout, name.clone(), w, cx),
+                            _ => v.preview_ref(ReferenceKind::LocalBranch, &name, w, cx),
+                        }
+                    }),
                 })
-                .collect();
+            });
             let local_key = local.key.clone();
             let header = self
                 .sidebar_header(
@@ -580,16 +781,17 @@ impl GitCrab {
                     let menu = command_menu(view.clone(), &[Command::CreateBranch]);
                     move |w, cx| menu(w, cx)
                 });
-            let tree = self.sidebar_tree("", entries, filtering, cx);
+            let tree = self.sidebar_tree(
+                "sidebar-local",
+                "",
+                local.visible.iter().map(|&i| s.branches[i].name.as_str()),
+                filtering,
+                local_entry,
+                window,
+                cx,
+            );
             let mut sections = vec![SidebarSection {
-                body: self.sidebar_section(
-                    "sidebar-local",
-                    header,
-                    local.collapsed,
-                    tree,
-                    window,
-                    cx,
-                ),
+                body: self.sidebar_section(header, local.collapsed, tree),
                 key: local.key,
                 collapsed: local.collapsed,
             }];
@@ -616,40 +818,41 @@ impl GitCrab {
                     &self.preferences.collapsed,
                     &filter,
                 );
-                let entries = shown
-                    .visible
-                    .iter()
-                    .map(|&index| {
-                        let reference = &refs[index];
-                        let name = reference.full_name.clone();
-                        let menu = reference_menu(
-                            view.clone(),
-                            MenuReference {
-                                kind: ref_kind,
-                                target: name.clone(),
-                                label: reference.label.clone(),
-                                tip: reference.tip.clone(),
-                                checked_out: false,
-                            },
-                        );
-                        TreeEntry {
-                            menu,
+                let shown_refs = Rc::new(shown.visible.clone());
+                let entry: EntryBuilder = Rc::new(move |v, i, cx| {
+                    let s = v.state.snapshot.as_ref()?;
+                    let refs = match ref_kind {
+                        ReferenceKind::Remote => &s.remote_refs,
+                        _ => &s.tags,
+                    };
+                    let reference = refs.get(*shown_refs.get(i)?)?;
+                    let name = reference.full_name.clone();
+                    let menu = reference_menu(
+                        cx.entity(),
+                        MenuReference {
+                            kind: ref_kind,
+                            target: name.clone(),
                             label: reference.label.clone(),
-                            id: format!("{kind}-{name}"),
-                            glyph,
-                            current: false,
-                            previewed: self.state.is_previewing(ref_kind, &name),
-                            tooltip: name.clone(),
-                            on_click: Rc::new(move |v, e, w, cx| {
-                                if ref_kind == ReferenceKind::Remote && e.click_count() == 2 {
-                                    v.run_operation(Operation::Checkout, name.clone(), w, cx);
-                                } else {
-                                    v.preview_ref(ref_kind, &name, w, cx);
-                                }
-                            }),
-                        }
+                            tip: reference.tip.clone(),
+                            checked_out: false,
+                        },
+                    );
+                    Some(TreeEntry {
+                        menu,
+                        id: format!("{kind}-{name}"),
+                        glyph,
+                        current: false,
+                        previewed: v.state.is_previewing(ref_kind, &name),
+                        tooltip: name.clone(),
+                        on_click: Rc::new(move |v, e, w, cx| {
+                            if ref_kind == ReferenceKind::Remote && e.click_count() == 2 {
+                                v.run_operation(Operation::Checkout, name.clone(), w, cx);
+                            } else {
+                                v.preview_ref(ref_kind, &name, w, cx);
+                            }
+                        }),
                     })
-                    .collect();
+                });
                 let key = shown.key.clone();
                 let header = self
                     .sidebar_header(
@@ -666,16 +869,17 @@ impl GitCrab {
                         let menu = command_menu(view.clone(), header_commands);
                         header.context_menu(move |w, cx| menu(w, cx))
                     });
-                let tree = self.sidebar_tree(kind, entries, filtering, cx);
+                let tree = self.sidebar_tree(
+                    scroll_id,
+                    kind,
+                    shown.visible.iter().map(|&i| refs[i].label.as_str()),
+                    filtering,
+                    entry,
+                    window,
+                    cx,
+                );
                 sections.push(SidebarSection {
-                    body: self.sidebar_section(
-                        scroll_id,
-                        header,
-                        shown.collapsed,
-                        tree,
-                        window,
-                        cx,
-                    ),
+                    body: self.sidebar_section(header, shown.collapsed, tree),
                     key: shown.key,
                     collapsed: shown.collapsed,
                 });
@@ -696,88 +900,14 @@ impl GitCrab {
                 &self.preferences.collapsed,
                 &filter,
             );
-            let mut rows = div().flex().flex_col().min_w_0().pb_1();
-            for &index in &shown.visible {
-                let worktree = &s.worktrees[index];
-                let path = worktree.path.display().to_string();
-                let label = worktree.label();
-                let can_open = !worktree.current && !worktree.prunable;
-                let mut tooltip = display_path(&path);
-                if worktree.prunable {
-                    tooltip.push_str(" (missing)");
-                }
-                let row = ListRow::new(SharedString::from(format!("worktree-{path}")))
-                    .height(ROW_HEIGHT)
-                    .inset(INSET)
-                    .indent(ENTRY_INDENT)
-                    .tab_stop(!self.settings_open)
-                    .foreground(if worktree.current {
-                        Role::TextDefault
-                    } else {
-                        Role::TextMuted
-                    })
-                    .leading(
-                        icon("folder-git-2")
-                            .size(px(ICON_SIZE))
-                            .text_role(Role::TextMuted),
-                    )
-                    .content(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .min_w_0()
-                            .child(div().flex_shrink_0().max_w_full().truncate().child(label))
-                            .when_some(
-                                if worktree.prunable {
-                                    Some("missing".to_owned())
-                                } else {
-                                    worktree.detail()
-                                },
-                                |content, folder| {
-                                    content.child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .truncate()
-                                            .font_weight(FontWeight::NORMAL)
-                                            .text_role(Role::TextMuted)
-                                            .child(folder),
-                                    )
-                                },
-                            ),
-                    )
-                    .when_some(
-                        worktree.changes.filter(|c| !c.is_empty()),
-                        |row, changes| row.trailing(change_counts(changes)),
-                    )
-                    .when(worktree.locked, |row| {
-                        row.trailing(icon("lock").size(px(ICON_SIZE)).text_role(Role::TextMuted))
-                    })
-                    .when(worktree.current, |row| {
-                        row.trailing(
-                            icon("check")
-                                .size(px(ICON_SIZE))
-                                .text_role(Role::StatusSuccessFg),
-                        )
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .background(Role::StatusSuccessBg)
-                    })
-                    .tooltip(tooltip)
-                    .context_menu({
-                        let view = view.downgrade();
-                        let (worktree, snapshot) = (worktree.clone(), s.clone());
-                        move |w, _| worktree_menu(view.clone(), &worktree, &snapshot, w)
-                    });
-                rows = rows.child(if can_open {
-                    row.on_click(move |e: &ClickEvent, w, cx| {
-                        if e.click_count() == 2 {
-                            w.dispatch_action(Box::new(OpenRecent(path.clone())), cx);
-                        }
-                    })
-                } else {
-                    row
-                });
-            }
+            let shown_worktrees = Rc::new(shown.visible.clone());
+            let rows = self.virtual_rows(
+                "sidebar-worktrees",
+                shown_worktrees.len(),
+                move |v, i, cx| v.worktree_row(shown_worktrees[i], cx),
+                window,
+                cx,
+            );
             let key = shown.key.clone();
             let header = self
                 .sidebar_header(
@@ -811,14 +941,7 @@ impl GitCrab {
                         ),
                 );
             sections.push(SidebarSection {
-                body: self.sidebar_section(
-                    "sidebar-worktrees",
-                    header,
-                    shown.collapsed,
-                    rows,
-                    window,
-                    cx,
-                ),
+                body: self.sidebar_section(header, shown.collapsed, rows),
                 key: shown.key,
                 collapsed: shown.collapsed,
             });
@@ -832,67 +955,14 @@ impl GitCrab {
                     &self.preferences.collapsed,
                     &filter,
                 );
-                let mut rows = div().flex().flex_col().min_w_0().pb_1();
-                for &index in &shown.visible {
-                    let stash = &s.stashes[index];
-                    let id = stash.id.clone();
-                    let selected = self.state.selected.as_ref() == Some(&stash.id);
-                    let (own, branch) = stash.parts();
-                    let tooltip = match (own, branch) {
-                        (_, None) => own.to_owned(),
-                        ("", Some(branch)) => format!("On: {branch}"),
-                        (_, Some(branch)) => format!("{own} on: {branch}"),
-                    };
-                    let name = div()
-                        .flex()
-                        .gap_1()
-                        .min_w_0()
-                        .when(!own.is_empty(), |name| {
-                            name.child(
-                                div()
-                                    .flex_shrink_0()
-                                    .max_w_full()
-                                    .truncate()
-                                    .child(own.to_owned()),
-                            )
-                        })
-                        .when_some(branch, |name, branch| {
-                            name.child(div().flex_none().child("on:")).child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_weight(FontWeight::NORMAL)
-                                    .text_size(scaled(TEXT_SIZE_SMALL))
-                                    .text_role(Role::TextMuted)
-                                    // The dark theme's disabled grey equals muted.
-                                    .opacity(0.7)
-                                    .child(branch.to_owned()),
-                            )
-                        });
-                    rows = rows.child(
-                        ListRow::new(SharedString::from(format!("stash-{id}")))
-                            .height(ROW_HEIGHT)
-                            .inset(INSET)
-                            .indent(ENTRY_INDENT)
-                            .tab_stop(!self.settings_open)
-                            .foreground(Role::TextMuted)
-                            .leading(icon("stash").size(px(ICON_SIZE)).text_role(Role::TextMuted))
-                            .content(name)
-                            .highlighted(selected)
-                            .tooltip(tooltip)
-                            .on_click(
-                                cx.listener(move |v, _, w, cx| {
-                                    v.activate_commit(id.clone(), w, cx)
-                                }),
-                            )
-                            .context_menu({
-                                let view = view.downgrade();
-                                let stash = stash.clone();
-                                move |w, _| stash_menu(view.clone(), &stash, w)
-                            }),
-                    );
-                }
+                let shown_stashes = Rc::new(shown.visible.clone());
+                let rows = self.virtual_rows(
+                    "sidebar-stashes",
+                    shown_stashes.len(),
+                    move |v, i, cx| v.stash_row(shown_stashes[i], cx),
+                    window,
+                    cx,
+                );
                 let key = shown.key.clone();
                 let header = self
                     .sidebar_header(
@@ -910,14 +980,7 @@ impl GitCrab {
                         move |w, cx| menu(w, cx)
                     });
                 sections.push(SidebarSection {
-                    body: self.sidebar_section(
-                        "sidebar-stashes",
-                        header,
-                        shown.collapsed,
-                        rows,
-                        window,
-                        cx,
-                    ),
+                    body: self.sidebar_section(header, shown.collapsed, rows),
                     key: shown.key,
                     collapsed: shown.collapsed,
                 });
