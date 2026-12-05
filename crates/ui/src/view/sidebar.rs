@@ -243,6 +243,7 @@ impl GitCrab {
             .flex_none()
             .tab_stop(!self.settings_open)
             .tooltip(name)
+            .set_disabled(false)
     }
 
     /// One reference section. An open section fills its slot from
@@ -909,6 +910,15 @@ impl GitCrab {
                 cx,
             );
             let key = shown.key.clone();
+            let [add_focus, refresh_focus] =
+                ["worktree-add-focus", "worktree-refresh-focus"].map(|id| {
+                    window
+                        .use_keyed_state(id, cx, |_, cx| cx.focus_handle())
+                        .read(cx)
+                        .clone()
+                });
+            let action_focused = add_focus.contains_focused(window, cx)
+                || refresh_focus.contains_focused(window, cx);
             let header = self
                 .sidebar_header(
                     "ref-heading-Worktrees",
@@ -918,14 +928,18 @@ impl GitCrab {
                     shown.collapsed,
                 )
                 .on_click(cx.listener(move |v, _, w, cx| Self::toggle_collapsed(v, &key, w, cx)))
+                .group("worktrees-header")
                 .end(
                     div()
                         .flex()
                         .items_center()
+                        .opacity(if action_focused { 1. } else { 0. })
+                        .group_hover("worktrees-header", |s| s.opacity(1.))
                         .gap_0p5()
                         .pr(scaled(INSET / 2.))
                         .child(
                             self.header_button("worktree-add", "plus", "Add a new worktree")
+                                .track_focus(&add_focus)
                                 .on_click(cx.listener(|v, _, w, cx| {
                                     cx.stop_propagation();
                                     v.create_worktree(None, w, cx)
@@ -933,6 +947,7 @@ impl GitCrab {
                         )
                         .child(
                             self.header_button("worktree-refresh", "refresh", "Refresh WIPs")
+                                .track_focus(&refresh_focus)
                                 .set_disabled(s.worktrees.len() <= 1)
                                 .on_click(cx.listener(|v, _, w, cx| {
                                     cx.stop_propagation();
