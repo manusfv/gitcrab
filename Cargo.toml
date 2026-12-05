@@ -19,8 +19,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["sync"] }
 
-# GPUI Kit pins the matching gpui-pre renderer and gpui-component library.
-# Imported as `gpui`; the components are under `gpui::component`.
+# GPUI Kit pins the matching gpui-pre renderer and gpui-component library. It is
+# imported as `gpui`, with the components under `gpui::component`.
 gpui = { package = "gpui-kit", version = "=0.9.1", default-features = false, features = ["component"] }
 notify = "=7.0.0"
 async-channel = "=2.5.0"

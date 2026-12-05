@@ -34,5 +34,5 @@ binaries = [{ path = "gitcrab", main = true }]
 [package.metadata.packager.nsis]
 installer-mode = "currentUser"
 
-# Must stay the last table: release CI appends `signing-identity` to it.
+# Must stay the last table, because release CI appends `signing-identity` to it.
 [package.metadata.packager.macos]

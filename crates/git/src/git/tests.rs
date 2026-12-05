@@ -562,7 +562,7 @@ fn selected_lines_stage_unstage_and_discard_independently() {
     fixture.write("f.txt", &original);
     git.stage(".").unwrap();
     git.commit("base").unwrap();
-    // One hunk: two replacements next to each other and an insertion.
+    // One hunk with two replacements next to each other and an insertion.
     let working = original
         .replace("line 5\n", "five\n")
         .replace("line 6\n", "six\n")
@@ -1590,7 +1590,8 @@ fn stash_rows_follow_date_order_and_wait_for_their_base() {
         commit("a", "", "2026-01-01T00:00:00+00:00"),
     ];
     let ids = |rows: Vec<Commit>| rows.into_iter().map(|c| c.id).collect::<Vec<_>>();
-    // Newer than every commit: at the top, though its base is the oldest.
+    // Newer than every commit, so it goes on top, even though its base is the
+    // oldest.
     assert_eq!(
         ids(with_stashes(
             &history,
@@ -1598,7 +1599,7 @@ fn stash_rows_follow_date_order_and_wait_for_their_base() {
         )),
         ["s", "c", "b", "a"]
     );
-    // Offsets count: 01:00+02:00 is earlier than b.
+    // Offsets count, so 01:00+02:00 is earlier than b.
     assert_eq!(
         ids(with_stashes(
             &history,

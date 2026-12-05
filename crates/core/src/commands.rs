@@ -54,7 +54,8 @@ pub struct CommandContext {
     pub remotes: usize,
     /// The checked-out branch has an upstream on a remote.
     pub upstream: bool,
-    /// Push knows where to go: the upstream's remote, the only remote, or `origin`.
+    /// Push knows where to go. That is the upstream's remote, the only remote, or
+    /// `origin`.
     pub push_remote: bool,
     /// Commits the upstream lacks, as last fetched.
     pub ahead: usize,
@@ -108,7 +109,7 @@ pub const UNRESOLVED_CONFLICTS: &str = "Resolve every conflicted file and mark i
 
 impl Command {
     /// Commands in the toolbar action group, in order. Every one is always
-    /// shown; one that cannot run is disabled with its reason.
+    /// shown, and one that cannot run is disabled with its reason.
     pub const PRIMARY: [Self; 7] = [
         Self::Undo,
         Self::Redo,
@@ -255,11 +256,10 @@ impl Command {
         Availability::Enabled
     }
 
-    /// The toolbar button's tooltip: the action's
-    /// name, such as "Push" or "Pull (fast-forward if possible)" for Pull's
-    /// default mode, whether or not it can run. Undo and Redo instead name
-    /// the step they act on, such as `Undo commit “Fix parser”`, or say in
-    /// one line why there is none.
+    /// The toolbar button's tooltip. It names the action, such as "Push" or
+    /// "Pull (fast-forward if possible)" for Pull's default mode, whether or
+    /// not it can run. Undo and Redo name the step they act on instead, such as
+    /// `Undo commit “Fix parser”`, or say in one line why there is none.
     pub fn toolbar_tooltip(self, cx: &CommandContext, summary: Option<&str>) -> String {
         use crate::journal::{NOTHING_TO_REDO, NOTHING_TO_UNDO};
         match (self, self.availability(cx)) {
@@ -294,7 +294,8 @@ impl Command {
         }
     }
 
-    /// Tooltip text: the label, followed by the reason when it is disabled.
+    /// Tooltip text with the label, followed by the reason when the command is
+    /// disabled.
     pub fn describe(self, cx: &CommandContext) -> String {
         self.describe_availability(self.availability(cx))
     }
@@ -429,7 +430,6 @@ mod tests {
             Command::Redo.availability(&cx).reason(),
             Some(crate::journal::NOTHING_TO_REDO)
         );
-        // Pop stays visible without a stash, disabled with its reason.
         let empty = CommandContext {
             stash_count: 0,
             ..cx
@@ -449,7 +449,6 @@ mod tests {
             unborn: true,
             ..ready()
         };
-        // An unborn HEAD does not hide a step whose own checks pass.
         assert!(Command::Undo.availability(&cx).enabled());
         assert_eq!(
             Command::Undo.describe_with_summary(&cx, Some("commit “Fix parser”")),
@@ -564,7 +563,6 @@ mod tests {
             Command::Push.availability(&detached).reason(),
             Some(NETWORK_DETACHED)
         );
-        // Fetch still works without a checked-out branch.
         assert!(Command::Fetch.availability(&detached).enabled());
         let untracked = CommandContext {
             upstream: false,

@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 /// A change to the repository's worktrees.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorktreeChange {
-    /// `git worktree add`: checks out `start` in a new folder. With `branch`
-    /// it first creates that branch at `start`.
+    /// `git worktree add`, which checks out `start` in a new folder. With
+    /// `branch` it first creates that branch at `start`.
     Add {
         path: PathBuf,
         start: String,
@@ -29,7 +29,7 @@ pub enum WorktreeChange {
     Unlock {
         path: PathBuf,
     },
-    /// `git worktree prune`: forgets worktrees whose folders are gone.
+    /// `git worktree prune`, which forgets worktrees whose folders are gone.
     Prune,
 }
 
@@ -75,9 +75,9 @@ pub struct Suggestion {
     pub path: Option<PathBuf>,
 }
 
-/// The form's suggestions: a local branch checks itself out; a remote
-/// branch gets a local branch of the same name, or `<remote>-<name>` when
-/// that name is taken. The folder is `<main worktree>.worktrees/<branch>`.
+/// The form's suggestions. A local branch checks itself out. A remote branch
+/// gets a local branch of the same name, or `<remote>-<name>` when that name is
+/// taken. The folder is `<main worktree>.worktrees/<branch>`.
 pub fn suggest(snapshot: &RepoSnapshot, start: &str, typed_branch: &str) -> Suggestion {
     let local = |name: &str| snapshot.branches.iter().any(|b| b.name == name);
     let suggested = if local(start) {
@@ -104,7 +104,8 @@ pub fn suggest(snapshot: &RepoSnapshot, start: &str, typed_branch: &str) -> Sugg
     Suggestion { branch, path }
 }
 
-/// Git prints paths with `/`; folders people see use the platform's separator.
+/// Git prints paths with `/`, but folders people see use the platform's
+/// separator.
 fn native(path: &str) -> PathBuf {
     PathBuf::from(path.replace('/', std::path::MAIN_SEPARATOR_STR))
 }
@@ -124,8 +125,8 @@ pub enum Level {
     Warning,
 }
 
-/// The change the form submits: whether `branch` is created, and the
-/// message to show instead when the form cannot be submitted.
+/// The change the form submits. It says whether `branch` is created, or gives
+/// the message to show when the form cannot be submitted.
 pub fn plan(
     snapshot: &RepoSnapshot,
     start: &str,

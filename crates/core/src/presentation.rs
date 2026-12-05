@@ -6,8 +6,16 @@ use crate::design_tokens::geometry;
 
 /// Formats a filesystem path for people to read.
 ///
-/// Windows verbatim prefixes (`\\?\C:\…` and `\\?\UNC\server\share\…`) are
-/// replaced by their ordinary forms. Other paths are returned unchanged.
+/// Windows verbatim prefixes are replaced by their ordinary forms. Other paths
+/// are returned unchanged.
+///
+/// ```
+/// use gitcrab_core::presentation::display_path;
+///
+/// assert_eq!(display_path(r"\\?\C:\src\repo"), r"C:\src\repo");
+/// assert_eq!(display_path(r"\\?\UNC\server\share\repo"), r"\\server\share\repo");
+/// assert_eq!(display_path("/home/me/repo"), "/home/me/repo");
+/// ```
 pub fn display_path(path: &str) -> String {
     if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
         format!(r"\\{rest}")
@@ -63,7 +71,7 @@ fn separator(path: &str) -> char {
     }
 }
 
-/// Whether a path follows Windows rules: a drive letter, a UNC prefix or
+/// Whether a path follows Windows rules, with a drive letter, a UNC prefix or
 /// backslashes. Windows paths compare without regard to case.
 fn is_windows_path(path: &str) -> bool {
     path.contains('\\') || path.as_bytes().get(1) == Some(&b':')
@@ -279,11 +287,11 @@ pub fn toolbar_actions_width(scale: f32, commands: usize, labels: bool) -> f32 {
     commands as f32 * command + (commands - 1) as f32 * TOOLBAR_GAP + caret
 }
 
-/// Fits the toolbar to `width`: repository and branch selectors on the left,
-/// search on the right and `commands` actions centred when they fit.
+/// Fits the toolbar to `width`, with the repository and branch selectors on the
+/// left, search on the right and `commands` actions centred when they fit.
 ///
-/// `scale` is the text size relative to the 13-pixel default. `right_extra`
-/// is the width of anything shown beside the search field, such as match
+/// `scale` is the text size relative to the 13-pixel default. `right_extra` is
+/// the width of anything shown beside the search field, such as match
 /// navigation. When the actions cannot be centred they follow the branch
 /// selector, then drop their labels, then move to a row of their own, so every
 /// action stays visible.
@@ -340,6 +348,14 @@ pub fn toolbar_layout(width: f32, scale: f32, commands: usize, right_extra: f32)
 ///
 /// Names starting with the query come first, then names containing it, each
 /// in their original order. An empty query matches every name.
+///
+/// ```
+/// use gitcrab_core::presentation::filter_branches;
+///
+/// let names = ["fix/main-menu", "Main", "feature"];
+/// assert_eq!(filter_branches(&names, "main"), [1, 0]);
+/// assert_eq!(filter_branches(&names, ""), [0, 1, 2]);
+/// ```
 pub fn filter_branches<S: AsRef<str>>(names: &[S], query: &str) -> Vec<usize> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
@@ -392,6 +408,15 @@ pub const SECS_PER_HOUR: u64 = 60 * SECS_PER_MINUTE;
 pub const SECS_PER_DAY: u64 = 24 * SECS_PER_HOUR;
 
 /// Short relative time for activity records, from elapsed seconds.
+///
+/// ```
+/// use gitcrab_core::presentation::elapsed_label;
+///
+/// assert_eq!(elapsed_label(5), "just now");
+/// assert_eq!(elapsed_label(42), "42 s ago");
+/// assert_eq!(elapsed_label(150), "2 min ago");
+/// assert_eq!(elapsed_label(7200), "2 h ago");
+/// ```
 pub fn elapsed_label(seconds: u64) -> String {
     match seconds {
         0..=9 => "just now".into(),
@@ -426,8 +451,8 @@ impl Decoration {
         }
     }
 
-    /// The text a badge shows: a remote-tracking branch without its remote,
-    /// since the badge's cloud icon already marks it remote.
+    /// The text a badge shows. A remote-tracking branch drops its remote, since
+    /// the badge's cloud icon already marks it remote.
     pub fn badge_text(&self) -> &str {
         match &self.target {
             Some((crate::git::ReferenceKind::Remote, full)) => {
@@ -437,8 +462,9 @@ impl Decoration {
         }
     }
 
-    /// One entry per reference the label stands for, drawn as an icon after
-    /// the name: the local branch, then each remote-tracking branch.
+    /// One entry per reference the label stands for, each drawn as an icon
+    /// after the name. The local branch comes first, then each remote-tracking
+    /// branch.
     pub fn locations(&self) -> Vec<Location> {
         use crate::git::ReferenceKind;
         let remote = |full: &str| Location {
@@ -475,7 +501,8 @@ pub struct Location {
 }
 
 /// Splits `refs/remotes/origin/main` into `("origin", "main")`.
-// shortcut: a remote name containing `/` keeps its tail in the branch, rare enough to leave.
+// shortcut: a remote name containing `/` keeps its tail in the branch, which is rare enough
+// to leave.
 fn split_remote(full: &str) -> Option<(&str, &str)> {
     full.strip_prefix("refs/remotes/")?.split_once('/')
 }
@@ -573,14 +600,14 @@ fn resolve_decoration(snapshot: &crate::git::RepoSnapshot, label: &str) -> Decor
     }
 }
 
-/// The branch that Checkout and Merge of commit `id` name instead of its ID,
-/// so Git switches to a branch rather than detaching HEAD, and writes
-/// `Merge branch 'x'` rather than `Merge commit '1234…'`.
+/// The branch that Checkout and Merge of commit `id` name instead of its ID, so
+/// Git switches to a branch rather than detaching HEAD, and writes `Merge
+/// branch 'x'` rather than `Merge commit '1234…'`.
 ///
 /// `previewed` is the reference the sidebar selected, as
-/// [`crate::git::RepoSnapshot::loaded_ref_tip`] names it; it wins while it
-/// points at `id`. Otherwise a branch decorating the commit is used: a local
-/// branch that is not checked out, then the checked-out one, then a
+/// [`crate::git::RepoSnapshot::loaded_ref_tip`] names it. It wins while it
+/// points at `id`. Otherwise a branch decorating the commit is used, preferring
+/// a local branch that is not checked out, then the checked-out one, then a
 /// remote-tracking branch. `None` when no branch points at the commit.
 pub fn commit_branch(
     snapshot: &crate::git::RepoSnapshot,
@@ -646,6 +673,14 @@ pub fn compose_message(summary: &str, body: &str) -> String {
 
 /// Splits a commit message into its summary line and body, the inverse of
 /// [`compose_message`].
+///
+/// ```
+/// use gitcrab_core::presentation::{compose_message, split_message};
+///
+/// let message = compose_message("Fix parser", "Handles empty input.");
+/// assert_eq!(message, "Fix parser\n\nHandles empty input.");
+/// assert_eq!(split_message(&message), ("Fix parser", "Handles empty input."));
+/// ```
 pub fn split_message(message: &str) -> (&str, &str) {
     match message.split_once('\n') {
         Some((summary, body)) => (summary, body.strip_prefix('\n').unwrap_or(body)),
@@ -655,6 +690,13 @@ pub fn split_message(message: &str) -> (&str, &str) {
 
 /// Shows a Git ISO-like date as `DD/MM/YYYY @ HH:MM`. Anything else is
 /// returned unchanged.
+///
+/// ```
+/// use gitcrab_core::presentation::display_date;
+///
+/// assert_eq!(display_date("2026-11-22 10:11:12 +0100"), "22/11/2026 @ 10:11");
+/// assert_eq!(display_date("yesterday"), "yesterday");
+/// ```
 pub fn display_date(date: &str) -> String {
     match (
         date.get(5..7),
@@ -828,7 +870,6 @@ mod tests {
             ]
         );
 
-        // Commits other than HEAD keep the branch as a plain label.
         let other = resolve_decorations(&snapshot, &["main".into()]);
         assert_eq!(other[0].kind, DecorationKind::Branch);
 
@@ -944,11 +985,13 @@ mod tests {
         // 7.8 px characters at 12 px code size, 70 px of gutter per side.
         assert!(split_fits(1400., 60, 7.8, 70.));
         assert!(!split_fits(700., 60, 7.8, 70.));
-        // Very long lines count as 40 characters; they wrap within each side.
+        // Very long lines count as 40 characters, because they wrap within each
+        // side.
         assert!(split_fits(1400., 4000, 7.8, 70.));
         assert!(split_fits(560., 5, 7.8, 70.));
-        // Full-screen 1080p at 150% scaling: 1280 logical pixels minus the
-        // 44 px rail and the 360 px details pane leaves 876 px for the diff.
+        // Full-screen 1080p at 150% scaling gives 1280 logical pixels. Minus
+        // the 44 px rail and the 360 px details pane, that leaves 876 px for
+        // the diff.
         assert!(split_fits(876., 120, 7.8, 86.));
         assert!(!split_fits(600., 120, 7.8, 86.));
     }
@@ -1233,7 +1276,6 @@ mod tests {
         assert_eq!(width, toolbar_actions_width(1., 7, true));
         // Centred on the toolbar, not on the room left over beside the selectors.
         assert!((left + width / 2. - 640.).abs() < 0.01);
-        // The selectors and search end before the actions begin.
         assert!(12. + 2. * default.selector_width + 25. + 16. <= left);
         assert!(left + width + 16. + default.search_width + 12. <= 1280.);
         assert!(default.labels());

@@ -1,4 +1,4 @@
-//! Buttons: role palettes, placement sizes and the toolbar controls.
+//! Buttons, with their role palettes, placement sizes and the toolbar controls.
 use crate::theme::Role;
 use crate::theme::*;
 use gpui::component::{
@@ -53,7 +53,7 @@ pub fn sized(button: Button, size: ControlSize) -> Button {
         .px(scaled(padding))
         .text_size(scaled(font))
         .rounded(px(3.))
-        // Enabled buttons show a pointer; `disabled_when` and `set_disabled`
+        // Enabled buttons show a pointer. `disabled_when` and `set_disabled`
         // swap it for not-allowed.
         .cursor_pointer()
         // The line box centres on the font's full height, which leaves the
@@ -63,8 +63,8 @@ pub fn sized(button: Button, size: ControlSize) -> Button {
         });
     match line {
         Some(line) => button.line_height(scaled(line)),
-        // Library buttons default to a 1.25 line height; GitCrab's two-line
-        // buttons (selectors, recent repositories) are laid out for GPUI's default.
+        // Library buttons default to a 1.25 line height. GitCrab's two-line buttons
+        // (selectors, recent repositories) are laid out for GPUI's default.
         None => button.line_height(phi()),
     }
 }
@@ -96,11 +96,12 @@ pub enum ButtonKind {
 
 /// Applies the palette for a role that needs no theme access.
 ///
-/// Staging roles fall back to Secondary here; use [`style`] for those.
+/// Staging roles fall back to Secondary here. Use [`style`] for those.
 pub fn basic(button: Button, kind: ButtonKind, size: ControlSize) -> Button {
     let button = sized(button, size);
     match kind {
-        // Library primary buttons have no border; the disabled look needs one.
+        // Library primary buttons have no border, but the disabled look needs
+        // one.
         ButtonKind::Primary => button.primary().border_1().text_role(Role::SurfaceChrome),
         ButtonKind::Ghost => button.ghost(),
         _ => button.with_variant(ButtonVariant::Secondary).outline(),
@@ -109,12 +110,12 @@ pub fn basic(button: Button, kind: ButtonKind, size: ControlSize) -> Button {
 
 /// Disabled behavior shared by every button.
 pub trait ButtonExt: Sized {
-    /// Sets the disabled state. When disabled the button gets the shared
-    /// unavailable look: muted text, flat muted fill, no hover highlight and a
+    /// Sets the disabled state. A disabled button gets the shared unavailable
+    /// look, with muted text, a flat muted fill, no hover highlight and a
     /// not-allowed cursor.
     fn disabled_when(self, disabled: bool) -> Self;
-    /// Sets the disabled state without the muted look: a pointer cursor when
-    /// enabled, not-allowed when disabled. The library leaves the cursor as an
+    /// Sets the disabled state without the muted look. The cursor is a pointer
+    /// when enabled and not-allowed when disabled. The library leaves it as an
     /// arrow either way, so GitCrab buttons set it here.
     fn set_disabled(self, disabled: bool) -> Self;
 }
@@ -199,8 +200,8 @@ pub fn tinted_fill(button: Button, fill: Rgba, hover: Rgba, foreground: Role, cx
                 .hover(hover.into())
                 .active(hover.into()),
         )
-        // The library fades a custom resting fill to a fifth of its color;
-        // set it directly so the button keeps the fill it was given.
+        // The library fades a custom resting fill to a fifth of its color.
+        // Setting it directly keeps the fill the button was given.
         .bg(fill)
         .cursor_pointer()
 }
@@ -240,7 +241,7 @@ pub fn file_action(
         )
 }
 
-/// A toolbar action: an icon above a small label, or the icon alone when
+/// A toolbar action, drawn as an icon above a small label, or the icon alone when
 /// `labelled` is false. A `caret` marks an action that offers a menu.
 ///
 /// A disabled action is greyed out, shows a not-allowed cursor and keeps its
@@ -441,9 +442,10 @@ pub fn dialog_cancel_focused(focus: &FocusHandle, cx: &App) -> AnyElement {
 }
 
 /// A dialog's confirming button, such as OK. Clicking it confirms the dialog
-/// the way Enter does: the dialog's `on_ok` runs, then it closes.
+/// the way Enter does, so the dialog's `on_ok` runs and then it closes.
 pub fn dialog_ok(label: impl Into<SharedString>, kind: ButtonKind, cx: &App) -> AnyElement {
-    // `DialogAction` fills its parent; this wrapper keeps it to the button's width.
+    // `DialogAction` fills its parent, so this wrapper keeps it to the button's
+    // width.
     div()
         .flex_none()
         .child(gpui::component::dialog::DialogAction::new().child(style(

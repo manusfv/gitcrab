@@ -101,10 +101,11 @@ impl Default for HistoryColumns {
 impl HistoryColumns {
     /// Returns the layout to display in `available` logical pixels at a text `scale`.
     ///
-    /// A customized layout keeps its saved widths where they fit. Otherwise
-    /// text columns grow with the text size, Author and Date appear when they
-    /// fit and SHA yields its space first. Either way the table never needs to
-    /// scroll sideways: see [`HistoryColumns::fit`].
+    /// A customized layout keeps its saved widths where they fit. Otherwise text
+    /// columns grow with the text size, Author and Date appear when they fit, and SHA
+    /// gives up its space first. Either way the table never needs to scroll sideways.
+    /// The message shrinks first, then the other columns shrink in proportion, never
+    /// below their minimum widths.
     pub fn adapted(&self, available: f32, scale: f32) -> Self {
         if !available.is_finite() || available <= 0. {
             return self.clone();
@@ -144,9 +145,10 @@ impl HistoryColumns {
         layout
     }
 
-    /// Shrinks visible columns until they fit in `available` pixels, instead of scrolling the table: the message gives up
-    /// its space first, then the other columns shrink in proportion to how far
-    /// each is above its minimum. Columns never go below their minimum width.
+    /// Shrinks visible columns until they fit in `available` pixels, so the
+    /// table does not scroll. The message gives up its space first, then the
+    /// other columns shrink in proportion to how far each is above its minimum.
+    /// Columns never go below their minimum width.
     fn fit(&mut self, available: f32) {
         let total = self.visible().map(|e| e.width).sum::<f32>();
         let mut overflow = total - available;
@@ -317,7 +319,7 @@ mod tests {
 
     #[test]
     fn the_message_takes_the_slack_of_a_wider_viewport() {
-        // References 124, Graph 148, Message 475: a 747px table.
+        // References 124, Graph 148 and Message 475 make a 747px table.
         let mut layout = HistoryColumns::default();
         for entry in &mut layout.columns {
             (entry.width, entry.visible) = match entry.column {
@@ -346,24 +348,19 @@ mod tests {
         assert!(layout.customized);
         let width = |l: &HistoryColumns, c| l.columns.iter().find(|e| e.column == c).unwrap().width;
         let total = |l: &HistoryColumns| l.visible().map(|e| e.width).sum::<f32>();
-        // Room to spare keeps the saved widths.
         assert_eq!(layout.adapted(2000., 1.), layout);
-        // The message gives way first.
         let fitted = layout.adapted(1200., 1.);
         assert_eq!(total(&fitted), 1200.);
         assert_eq!(width(&fitted, HistoryColumn::Message), 500.);
         assert_eq!(width(&fitted, HistoryColumn::Graph), 400.);
-        // Then the others shrink in proportion to their room above the minimum.
         let fitted = layout.adapted(700., 1.);
         assert!((total(&fitted) - 700.).abs() < 0.01);
         assert_eq!(width(&fitted, HistoryColumn::Message), 200.);
         assert!(width(&fitted, HistoryColumn::Graph) > width(&fitted, HistoryColumn::References));
-        // Below every minimum the columns stop at their minimums.
         let fitted = layout.adapted(100., 1.);
         for entry in fitted.visible() {
             assert_eq!(entry.width, entry.column.minimum_width());
         }
-        // The saved widths themselves are untouched.
         assert_eq!(width(&layout, HistoryColumn::Graph), 400.);
     }
 

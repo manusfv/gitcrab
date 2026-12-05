@@ -1,11 +1,7 @@
-use super::*;
+//! Remotes and upstreams as Pull and Push see them, and plain explanations of
+//! their failures. The commands themselves run in `gitcrab-git`.
 
-// Network commands: fetch, pull and push.
-//
-// They run under a cancellable `ReadScope::network` with no time budget, so a
-// slow remote or a credential helper's sign-in window never hits the read
-// deadline. `GIT_TERMINAL_PROMPT=0` (set for every command) keeps Git from
-// waiting on a hidden terminal; credential helpers and SSH agents still work.
+use super::*;
 
 /// How Pull integrates the upstream branch into the checked-out branch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -61,7 +57,8 @@ pub struct Upstream {
     pub tracking: String,
     pub ahead: usize,
     pub behind: usize,
-    /// The tracking ref is missing: never fetched, or pruned after the remote deleted it.
+    /// The tracking ref is missing, because it was never fetched or was pruned after the
+    /// remote deleted it.
     pub gone: bool,
 }
 
@@ -85,8 +82,8 @@ impl RemoteState {
             .filter(|upstream| upstream.remote != ".")
     }
 
-    /// The remote Push sets as upstream when the branch has none: the only
-    /// remote, otherwise `origin`.
+    /// The remote Push sets as upstream when the branch has none. That is the
+    /// only remote, otherwise `origin`.
     pub fn default_push_remote(&self) -> Option<&str> {
         match self.remotes.as_slice() {
             [only] => Some(only),

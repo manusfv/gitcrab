@@ -109,9 +109,9 @@ pub const PROSE_LINE_HEIGHT: f32 = 1.45;
 /// Scales a size given in pixels at the default 13-pixel font to the current
 /// font size.
 ///
-/// The root view sets the rem to the font size, so every length built with
-/// this grows and shrinks with the font-size preference. Use it for padding,
-/// heights and gaps; keep `px` for hairlines, radii and measured widths.
+/// The root view sets the rem to the font size, so every length built with this
+/// grows and shrinks with the font-size preference. Use it for padding, heights
+/// and gaps. Keep `px` for hairlines, radii and measured widths.
 pub fn scaled(base: f32) -> Rems {
     rems(base / BASE_FONT_SIZE)
 }
@@ -125,9 +125,9 @@ pub const REF_BADGE_FONT_SIZE: f32 = 14.;
 /// Size of the icons inside a reference label.
 pub const REF_BADGE_ICON_SIZE: f32 = 14.;
 pub const REF_TINT: u8 = 0x1f;
-/// The reference label fill while hovered or pressed: lighter than [`REF_TINT`].
+/// The reference label fill while hovered or pressed, lighter than [`REF_TINT`].
 pub const REF_HOVER_TINT: u8 = 0x38;
-/// The checked-out branch's label fill: strong enough to read as highlighted.
+/// The checked-out branch's label fill, strong enough to read as highlighted.
 pub const REF_HEAD_TINT: u8 = 0x66;
 /// The checked-out branch's label fill while hovered or pressed.
 pub const REF_HEAD_HOVER_TINT: u8 = 0x80;
@@ -162,8 +162,8 @@ pub fn install(cx: &mut App) {
         None,
         cx,
     );
-    // `update` keeps the component tokens and the Base layer in step with
-    // these colors; `global_mut` would leave them on the previous palette.
+    // `update` keeps the component tokens and the Base layer in step with these
+    // colors. `global_mut` would leave them on the previous palette.
     Theme::update(cx, |t| {
         t.font_family = if cfg!(windows) {
             "Segoe UI"
@@ -238,8 +238,8 @@ pub fn install(cx: &mut App) {
         t.colors.muted = role_color(Role::SurfaceChrome).into();
         t.colors.progress_bar = role_color(Role::ActionPrimary).into();
         t.colors.scrollbar = gpui::transparent_black();
-        // Menus and inputs from the component library follow the same rule: a bar
-        // is shown whenever there is more to scroll to.
+        // Menus and inputs from the component library follow the same rule. A
+        // bar is shown whenever there is more to scroll to.
         t.scrollbar_mode = gpui::component::scroll::ScrollbarMode::Always;
         t.colors.sidebar = role_color(Role::SurfaceNav).into();
         t.colors.sidebar_accent = role_color(Role::InteractionSelected).into();
@@ -293,7 +293,7 @@ pub fn install(cx: &mut App) {
         t.colors.status_bar_border = role_color(Role::BorderDivider).into();
         t.colors.table_foot = role_color(Role::SurfacePanel).into();
         t.colors.table_foot_foreground = role_color(Role::TextDefault).into();
-        // Library buttons read their own colors; they no longer fall back to
+        // Library buttons read their own colors. They no longer fall back to
         // primary, secondary and the status colors.
         t.colors.button = role_color(Role::SurfaceOverlay).into();
         t.colors.button_hover = role_color(Role::InteractionHover).into();
@@ -328,7 +328,7 @@ pub fn install(cx: &mut App) {
 }
 
 /// Gives scrollbars drawn by the component library (popup menus, text inputs) the
-/// same slim look as [`slim_scrollbar`](crate::components::layout::slim_scrollbar).
+/// same slim look as the app's own `slim_scrollbar`.
 /// Library containers have no room reserved for it, so scrollable menus pad their
 /// own entries instead.
 ///

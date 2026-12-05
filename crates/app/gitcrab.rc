@@ -2,8 +2,8 @@
 1 ICON "../../icons/gitcrab.ico"
 
 // Windows shows FileDescription in Task Manager, the taskbar tooltip and
-// notifications; without it, it falls back to the bare "gitcrab.exe".
-// VER_* macros are supplied by build.rs from Cargo metadata.
+// notifications. Without it, it falls back to the bare "gitcrab.exe". VER_*
+// macros are supplied by build.rs from Cargo metadata.
 1 VERSIONINFO
 FILEVERSION VER_MAJOR, VER_MINOR, VER_PATCH, 0
 PRODUCTVERSION VER_MAJOR, VER_MINOR, VER_PATCH, 0

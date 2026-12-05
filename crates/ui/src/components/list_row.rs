@@ -1,4 +1,5 @@
-//! The shared row for lists and trees: references, changed files and pickers.
+//! The shared row for lists and trees, used for references, changed files and
+//! pickers.
 use super::buttons::ButtonExt as _;
 use crate::theme::Role;
 use crate::theme::*;
@@ -252,7 +253,7 @@ impl RenderOnce for ListRow {
         let target = if self.focusable {
             let button =
                 super::buttons::without_interaction_fill(Button::new(self.id), foreground, cx)
-                    // The library rings a button focused by a click too; the
+                    // The library rings a button focused by a click too. The
                     // ring is for keyboard focus only.
                     .focus_ring(window.last_input_was_keyboard())
                     .small()

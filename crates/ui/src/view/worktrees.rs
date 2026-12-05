@@ -1,6 +1,6 @@
-//! Worktree actions: the worktree context menu, the
-//! Create worktree dialog, and the prompts before removing, locking and
-//! after creating a worktree.
+//! Worktree actions. These are the worktree context menu, the Create worktree
+//! dialog, and the prompts before removing, locking and after creating a
+//! worktree.
 use super::*;
 use crate::workspace::OpenRecent;
 use components::{modal::field, ButtonKind, ContextMenu, MenuTarget};
@@ -568,8 +568,8 @@ impl GitCrab {
             .on_next_frame(move |window, cx| first.update(cx, |input, cx| input.focus(window, cx)));
     }
 
-    /// Removes a worktree, first confirming a branch deletion, then asking
-    /// to force when Git would refuse: the worktree is locked or has
+    /// Removes a worktree, first confirming a branch deletion, then asking to
+    /// force when Git would refuse because the worktree is locked or has
     /// uncommitted changes.
     fn remove_worktree(
         &mut self,
@@ -704,10 +704,10 @@ impl GitCrab {
         window.on_next_frame(move |w, cx| initial_focus.focus(w, cx));
     }
 
-    /// Runs a removal that waited for this tab to reach the main worktree.
-    /// It runs only after the very open it started: if that open was
-    /// cancelled or failed, the removal is dropped so a later open of the
-    /// main worktree cannot run it without confirmation.
+    /// Runs a removal that waited for this tab to reach the main worktree. It
+    /// runs only after the very open it started. If that open was cancelled or
+    /// failed, the removal is dropped so a later open of the main worktree
+    /// cannot run it without confirmation.
     pub(super) fn resume_worktree_removal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.awaiting_trust {
             return;
@@ -728,8 +728,8 @@ impl GitCrab {
 }
 
 impl GitCrab {
-    /// The inspector for another worktree's changes row: where it is, what
-    /// changed, and buttons to open it.
+    /// The inspector for another worktree's changes row. It shows where the
+    /// worktree is, what changed, and buttons to open it.
     pub(super) fn worktree_details(
         &self,
         el: Stateful<Div>,
