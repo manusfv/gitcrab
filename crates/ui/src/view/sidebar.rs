@@ -46,6 +46,8 @@ fn change_counts(changes: gitcrab_core::git::WorktreeChanges) -> Div {
         .flex()
         .gap_1()
         .text_size(scaled(TEXT_SIZE_SMALL))
+        // Centered small text rides 1px above the label's baseline.
+        .pt(scaled(2.))
         .children(count(changes.added, "+", Role::StatusSuccessFg))
         .children(count(changes.modified, "~", Role::StatusWarningFg))
         .children(count(changes.deleted, "-", Role::ActionDiscardFg))
@@ -910,15 +912,19 @@ impl GitCrab {
                 cx,
             );
             let key = shown.key.clone();
-            let [add_focus, refresh_focus] =
-                ["worktree-add-focus", "worktree-refresh-focus"].map(|id| {
-                    window
-                        .use_keyed_state(id, cx, |_, cx| cx.focus_handle())
-                        .read(cx)
-                        .clone()
-                });
-            let action_focused = add_focus.contains_focused(window, cx)
-                || refresh_focus.contains_focused(window, cx);
+            let header_focus = window
+                .use_keyed_state("worktrees-header-focus", cx, |_, cx| cx.focus_handle())
+                .read(cx)
+                .clone();
+            // Collapsing moves the header to another container, where its hover
+            // tracking starts over; keying by that keeps this flag from going stale.
+            let header_hovered = window.use_keyed_state(
+                SharedString::from(format!("worktrees-header-hovered-{}", shown.collapsed)),
+                cx,
+                |_, _| false,
+            );
+            let show_actions = *header_hovered.read(cx)
+                || (window.last_input_was_keyboard() && header_focus.contains_focused(window, cx));
             let header = self
                 .sidebar_header(
                     "ref-heading-Worktrees",
@@ -928,33 +934,39 @@ impl GitCrab {
                     shown.collapsed,
                 )
                 .on_click(cx.listener(move |v, _, w, cx| Self::toggle_collapsed(v, &key, w, cx)))
-                .group("worktrees-header")
-                .end(
-                    div()
-                        .flex()
-                        .items_center()
-                        .opacity(if action_focused { 1. } else { 0. })
-                        .group_hover("worktrees-header", |s| s.opacity(1.))
-                        .gap_0p5()
-                        .pr(scaled(INSET / 2.))
-                        .child(
-                            self.header_button("worktree-add", "plus", "Add a new worktree")
-                                .track_focus(&add_focus)
-                                .on_click(cx.listener(|v, _, w, cx| {
-                                    cx.stop_propagation();
-                                    v.create_worktree(None, w, cx)
-                                })),
-                        )
-                        .child(
-                            self.header_button("worktree-refresh", "refresh", "Refresh WIPs")
-                                .track_focus(&refresh_focus)
-                                .set_disabled(s.worktrees.len() <= 1)
-                                .on_click(cx.listener(|v, _, w, cx| {
-                                    cx.stop_propagation();
-                                    v.refresh(&Refresh, w, cx)
-                                })),
-                        ),
-                );
+                .track_focus(&header_focus)
+                .on_hover(move |hovered, _, cx| {
+                    header_hovered.update(cx, |state, cx| {
+                        *state = *hovered;
+                        cx.notify();
+                    })
+                })
+                .when(show_actions, |header| {
+                    header.end(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_0p5()
+                            // Text sits below its line box's center, so drop the
+                            // centered icons 1px to line up with the label and count.
+                            .pt(scaled(2.))
+                            .child(
+                                self.header_button("worktree-add", "plus", "Add a new worktree")
+                                    .on_click(cx.listener(|v, _, w, cx| {
+                                        cx.stop_propagation();
+                                        v.create_worktree(None, w, cx)
+                                    })),
+                            )
+                            .child(
+                                self.header_button("worktree-refresh", "refresh", "Refresh WIPs")
+                                    .set_disabled(s.worktrees.len() <= 1)
+                                    .on_click(cx.listener(|v, _, w, cx| {
+                                        cx.stop_propagation();
+                                        v.refresh(&Refresh, w, cx)
+                                    })),
+                            ),
+                    )
+                });
             sections.push(SidebarSection {
                 body: self.sidebar_section(header, shown.collapsed, rows),
                 key: shown.key,
