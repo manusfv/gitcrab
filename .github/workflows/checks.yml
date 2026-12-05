@@ -1,9 +1,12 @@
 name: Checks
 
 # Pull requests into main run the checks and a release build on Windows,
-# Linux and macOS.
+# Linux and macOS. Pushes to main run them too, to save the build cache that
+# pull requests and release tags restore.
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -99,6 +102,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "RUSTUP_TOOLCHAIN=${env:RUST_VERSION}-${{ matrix.target }}" >> $env:GITHUB_ENV
           git --version
+      # Only main saves: the repository's 10 GB cache can't hold one per pull request.
+      # The key matches release.yml, so tag builds restore it too.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: ${{ matrix.target }}
+          save-if: ${{ github.event_name == 'push' }}
       - name: Crate boundaries
         # Core stays free of UI and I/O; the UI reaches I/O only through core's traits.
         # The core tests run in the next step.
