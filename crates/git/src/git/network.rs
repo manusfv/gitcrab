@@ -333,8 +333,8 @@ impl Git {
             .collect())
     }
 
-    /// Fetches every remote and all their tags, pruning deleted branches when
-    /// `prune` is set.
+    /// Fetches every remote and all their tags, moving local tags the remote
+    /// moved, and pruning deleted branches when `prune` is set.
     /// Local branches, the index and the working tree are not changed.
     ///
     /// # Errors
@@ -350,7 +350,7 @@ impl Git {
             );
         }
         let before = self.network_refs()?;
-        let args = ["fetch", "--all", "--tags", prune_flag(prune)];
+        let args = ["fetch", "--all", "--tags", "--force", prune_flag(prune)];
         let output = self.network(&args, Some(scope), "Fetch")?;
         if !output.status.success() {
             let diagnostics = network_diagnostics(&output.stderr);
@@ -424,7 +424,13 @@ impl Git {
         // rebases could leave a stale index.lock or a half-finished rebase,
         // so the second step always runs to completion.
         // Fetch the upstream's whole remote, not one branch.
-        let fetch = ["fetch", "--tags", prune_flag(prune), target.remote.as_str()];
+        let fetch = [
+            "fetch",
+            "--tags",
+            "--force",
+            prune_flag(prune),
+            target.remote.as_str(),
+        ];
         let output = match self.network(&fetch, Some(scope), "Pull") {
             Ok(output) => output,
             Err(_) if scope.check().is_err() => {
@@ -750,7 +756,19 @@ pub(crate) mod network_tests {
         local.git.fetch(true, &scope()).unwrap();
         assert!(!local.git.ref_exists("refs/remotes/origin/gone").unwrap());
         assert!(local.git.ref_exists("refs/tags/v1").unwrap());
+
+        other.git.run(&["tag", "--force", "v1", "main"]).unwrap();
+        other
+            .git
+            .run(&["push", "--quiet", "--force", "origin", "v1"])
+            .unwrap();
+        local.git.fetch(true, &scope()).unwrap();
+        assert_eq!(
+            local.git.resolve_commit("refs/tags/v1").unwrap(),
+            other.git.resolve_commit("main").unwrap()
+        );
     }
+
     #[test]
     fn fast_forward_pull_moves_the_branch_to_the_upstream() {
         let (local, other) = connected();
