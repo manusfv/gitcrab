@@ -8,6 +8,9 @@ pub(super) enum Region {
     Sidebar,
     Center,
     Inspector,
+    /// Its own view so the loading spinner's animation frames repaint only
+    /// the bar, not every pane that observes the tab.
+    StatusBar,
 }
 
 pub(super) struct Pane {

@@ -4,7 +4,7 @@
 //! Collapsed sections and folders are remembered as keys in
 //! [`crate::preferences::Preferences::collapsed`]. A filter shows matches
 //! inside collapsed sections and folders and counts them.
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 /// The text typed into the sidebar filter.
 #[derive(Clone, Debug, Default)]
@@ -122,35 +122,51 @@ pub fn tree_rows<'a>(
     filtering: bool,
 ) -> Vec<TreeRow> {
     let mut rows = vec![];
-    let mut seen = BTreeSet::new();
+    // Each folder's collapsed state by path, settled where it first appears,
+    // so a section of tens of thousands of labels builds no key per label.
+    let mut folders: HashMap<String, bool> = HashMap::new();
+    let mut path = String::new();
     'leaves: for (index, label) in labels.into_iter().enumerate() {
-        let parts = label.split('/').collect::<Vec<_>>();
-        for depth in 1..parts.len() {
-            let path = parts[..depth].join("/");
-            let key = if scope.is_empty() {
-                format!("{repository}|{path}")
-            } else {
-                format!("{repository}|{scope}/{path}")
-            };
-            let is_collapsed = collapsed.contains(&key) && !filtering;
-            if seen.insert(key.clone()) {
-                rows.push(TreeRow::Folder {
-                    key,
-                    depth,
-                    name: parts[depth - 1].to_owned(),
-                    path,
-                    collapsed: is_collapsed,
-                });
+        let (dirs, leaf) = match label.rsplit_once('/') {
+            Some((dirs, leaf)) => (Some(dirs), leaf),
+            None => (None, label),
+        };
+        path.clear();
+        let mut depth = 0;
+        for name in dirs.into_iter().flat_map(|dirs| dirs.split('/')) {
+            depth += 1;
+            if depth > 1 {
+                path.push('/');
             }
+            path.push_str(name);
+            let is_collapsed = match folders.get(path.as_str()) {
+                Some(&is_collapsed) => is_collapsed,
+                None => {
+                    let key = if scope.is_empty() {
+                        format!("{repository}|{path}")
+                    } else {
+                        format!("{repository}|{scope}/{path}")
+                    };
+                    let is_collapsed = collapsed.contains(&key) && !filtering;
+                    folders.insert(path.clone(), is_collapsed);
+                    rows.push(TreeRow::Folder {
+                        key,
+                        depth,
+                        name: name.to_owned(),
+                        path: path.clone(),
+                        collapsed: is_collapsed,
+                    });
+                    is_collapsed
+                }
+            };
             if is_collapsed {
                 continue 'leaves;
             }
         }
-        let depth = parts.len() - 1;
         rows.push(TreeRow::Leaf {
             index,
             depth,
-            name: parts[depth].to_owned(),
+            name: leaf.to_owned(),
         });
     }
     rows
@@ -188,6 +204,90 @@ mod tests {
         assert_eq!(found.visible, [1, 2]);
         assert_eq!(found.count, "2 of 3");
         assert_eq!(section_key("repo", "Tags"), "repo|Tags");
+    }
+
+    /// The original, per-label layout, kept to check the faster one against.
+    fn reference_tree_rows(
+        repository: &str,
+        scope: &str,
+        labels: &[&str],
+        collapsed: &BTreeSet<String>,
+        filtering: bool,
+    ) -> Vec<TreeRow> {
+        let mut rows = vec![];
+        let mut seen = BTreeSet::new();
+        'leaves: for (index, label) in labels.iter().enumerate() {
+            let parts = label.split('/').collect::<Vec<_>>();
+            for depth in 1..parts.len() {
+                let path = parts[..depth].join("/");
+                let key = if scope.is_empty() {
+                    format!("{repository}|{path}")
+                } else {
+                    format!("{repository}|{scope}/{path}")
+                };
+                let is_collapsed = collapsed.contains(&key) && !filtering;
+                if seen.insert(key.clone()) {
+                    rows.push(TreeRow::Folder {
+                        key,
+                        depth,
+                        name: parts[depth - 1].to_owned(),
+                        path,
+                        collapsed: is_collapsed,
+                    });
+                }
+                if is_collapsed {
+                    continue 'leaves;
+                }
+            }
+            let depth = parts.len() - 1;
+            rows.push(TreeRow::Leaf {
+                index,
+                depth,
+                name: parts[depth].to_owned(),
+            });
+        }
+        rows
+    }
+
+    #[test]
+    fn tree_rows_match_the_per_label_layout() {
+        let labels = [
+            "main",
+            "origin/feature/a",
+            "origin/fix/deep/c",
+            "origin/feature/b",
+            "upstream/main",
+            "origin/feature/a",
+            "",
+            "a//b",
+            "/lead",
+            "trail/",
+            "origin/fix/deep/d",
+        ];
+        for scope in ["", "Remotes"] {
+            let prefix = if scope.is_empty() {
+                "repo|"
+            } else {
+                "repo|Remotes/"
+            };
+            for shut in [
+                vec![],
+                vec!["origin"],
+                vec!["origin/fix"],
+                vec!["origin/feature", "upstream"],
+                vec!["a", "a/", "trail"],
+            ] {
+                let collapsed: BTreeSet<String> =
+                    shut.iter().map(|path| format!("{prefix}{path}")).collect();
+                for filtering in [false, true] {
+                    assert_eq!(
+                        tree_rows("repo", scope, labels, &collapsed, filtering),
+                        reference_tree_rows("repo", scope, &labels, &collapsed, filtering),
+                        "scope {scope:?}, collapsed {shut:?}, filtering {filtering}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
