@@ -190,6 +190,21 @@ fn graph_lane_positions(
     }
 }
 
+/// The lanes of `lanes` that [`graph_lane_positions`] puts inside a graph
+/// cell `width` wide, plus one on each side for strokes at the edge. A
+/// minimized column shows every lane on its first.
+fn graph_visible_lanes(width: f32, scrolled: f32, scale: f32, lanes: usize) -> Range<usize> {
+    if graph_collapsed(width) {
+        return 0..lanes;
+    }
+    let pitch = (GRAPH_LANE_PITCH * scale).round() / scale;
+    let offset = scrolled.max(0.) - GRAPH_LANE_INSET;
+    let first = (offset / pitch).floor() - 1.;
+    let last = ((offset + width) / pitch).ceil() + 1.;
+    let end = (last.max(-1.) + 1.) as usize;
+    (first.max(0.) as usize).min(lanes)..end.min(lanes)
+}
+
 /// Keeps a commit's node inside its graph cell: a node
 /// slides with its lane until it reaches the pin spot near an edge, then
 /// stays there while its lane moves on out of view. Narrowing the column
@@ -655,7 +670,7 @@ pub struct GitCrab {
     history_available: f32,
     author_images: std::collections::HashMap<String, std::path::PathBuf>,
     /// The sidebar, centre and inspector views, made on first render.
-    panes: Option<[Entity<Pane>; 3]>,
+    panes: Option<[Entity<Pane>; 4]>,
     #[cfg(feature = "native-evidence")]
     evidence_phase: u8,
     #[cfg(feature = "native-evidence")]
@@ -3497,7 +3512,7 @@ impl Render for GitCrab {
             })
             .children(self.render_branch_prompt(cx))
             .child(main_content)
-            .child(self.render_status_bar(cx))
+            .child(self.pane(Region::StatusBar, cx))
             .map(|root| {
                 #[cfg(feature = "native-evidence")]
                 let root = root.child(evidence::frame_bench_stamp(self.benchmark.clone()));
@@ -3517,14 +3532,26 @@ impl GitCrab {
     }
 
     fn pane(&mut self, region: Region, cx: &mut Context<Self>) -> AnyElement {
+        let style = match region {
+            Region::StatusBar => StyleRefinement::default()
+                .w_full()
+                .flex_none()
+                .h(self.status_bar_height()),
+            _ => StyleRefinement::default().size_full(),
+        };
         let owner = cx.entity();
         let panes = self.panes.get_or_insert_with(|| {
-            [Region::Sidebar, Region::Center, Region::Inspector]
-                .map(|region| Pane::new(&owner, region, cx))
+            [
+                Region::Sidebar,
+                Region::Center,
+                Region::Inspector,
+                Region::StatusBar,
+            ]
+            .map(|region| Pane::new(&owner, region, cx))
         });
         panes[region as usize]
             .clone()
-            .cached(StyleRefinement::default().size_full())
+            .cached(style)
             .into_any_element()
     }
 
@@ -3540,7 +3567,16 @@ impl GitCrab {
             Region::Center if self.state.patch.is_some() => self.diff(cx),
             Region::Center if self.state.diff_context.is_some() => self.review_placeholder(cx),
             Region::Center => self.history(window, cx),
+            Region::StatusBar => self.render_status_bar(cx).into_any_element(),
         }
+    }
+
+    fn status_bar_height(&self) -> Rems {
+        scaled(if self.compact {
+            STATUS_BAR_COMPACT_HEIGHT
+        } else {
+            STATUS_BAR_HEIGHT
+        })
     }
 }
 
@@ -3656,11 +3692,7 @@ impl GitCrab {
             right = right.child(item);
         }
         div()
-            .h(scaled(if self.compact {
-                STATUS_BAR_COMPACT_HEIGHT
-            } else {
-                STATUS_BAR_HEIGHT
-            }))
+            .h(self.status_bar_height())
             .bg_role(Role::SurfaceChrome)
             .border_t_1()
             .border_role(Role::BorderDivider)
@@ -3689,6 +3721,31 @@ fn status_rule() -> Div {
 mod graph_geometry_tests {
     use super::*;
     use gitcrab_core::history_columns::HistoryColumn;
+
+    #[::core::prelude::v1::test]
+    fn visible_lanes_cover_every_lane_drawn_inside_the_cell_and_little_more() {
+        let lanes = 2000;
+        for scale in [1., 1.25, 1.5, 2.] {
+            for width in [120., 333., 900.] {
+                for scrolled in [0., 7.3, 640., 14_000.] {
+                    let cell = Bounds::new(point(px(211.4), px(0.)), size(px(width), px(30.)));
+                    let x = graph_lane_positions(cell, scale, scrolled);
+                    let shown = graph_visible_lanes(width, scrolled, scale, lanes);
+                    for lane in 0..lanes {
+                        if x(lane) >= cell.left() && x(lane) <= cell.right() {
+                            assert!(
+                                shown.contains(&lane),
+                                "lane {lane} at scale {scale}, width {width}, scrolled {scrolled}"
+                            );
+                        }
+                    }
+                    assert!(shown.len() as f32 <= width / GRAPH_LANE_PITCH * scale.max(1.) + 4.);
+                }
+            }
+        }
+        let minimum = HistoryColumn::Graph.minimum_width();
+        assert_eq!(graph_visible_lanes(minimum, 0., 1., 40), 0..40);
+    }
 
     #[::core::prelude::v1::test]
     fn a_minimized_graph_uses_one_lane_and_wider_ones_keep_the_full_pitch() {

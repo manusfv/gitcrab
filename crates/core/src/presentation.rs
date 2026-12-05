@@ -540,34 +540,28 @@ pub fn resolve_decorations(
 fn resolve_decoration(snapshot: &crate::git::RepoSnapshot, label: &str) -> Decoration {
     use crate::git::ReferenceKind;
     let (mut kind, name) = classify_decoration(label);
+    let labels = snapshot.ref_labels();
     // The history reader prints tags by their short name, without `tag: `.
     if kind == DecorationKind::Branch
-        && !snapshot.branches.iter().any(|branch| branch.name == name)
-        && !snapshot
-            .remote_refs
-            .iter()
-            .any(|remote| remote.label == name)
-        && snapshot.tags.iter().any(|tag| tag.label == name)
+        && !labels.is_local(name)
+        && labels.remote(name).is_none()
+        && labels.tag(name).is_some()
     {
         kind = DecorationKind::Tag;
     }
     let target = match kind {
         DecorationKind::Head => None,
         DecorationKind::HeadBranch => Some((ReferenceKind::LocalBranch, name.to_owned())),
-        DecorationKind::Tag => snapshot
-            .tags
-            .iter()
-            .find(|tag| tag.label == name)
-            .map(|tag| (ReferenceKind::Tag, tag.full_name.clone())),
+        DecorationKind::Tag => labels
+            .tag(name)
+            .map(|full| (ReferenceKind::Tag, full.to_owned())),
         DecorationKind::Branch => {
-            if snapshot.branches.iter().any(|branch| branch.name == name) {
+            if labels.is_local(name) {
                 Some((ReferenceKind::LocalBranch, name.to_owned()))
             } else {
-                snapshot
-                    .remote_refs
-                    .iter()
-                    .find(|remote| remote.label == name)
-                    .map(|remote| (ReferenceKind::Remote, remote.full_name.clone()))
+                labels
+                    .remote(name)
+                    .map(|full| (ReferenceKind::Remote, full.to_owned()))
             }
         }
     };
