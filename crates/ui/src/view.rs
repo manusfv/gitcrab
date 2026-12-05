@@ -108,10 +108,7 @@ const DIFF_SIDE_GAPS: f32 = 16.;
 /// still leaving the history about 400 px next to the inspector.
 const SINGLE_PANE_BELOW: f32 = 648.;
 const RAIL_BELOW: f32 = 1000.;
-/// Narrowest the center pane gets, at the default font size. The side panels
-/// keep their width when the window resizes. If the window cannot fit both
-/// panels and this width, the sidebar folds to the rail. If it still cannot
-/// fit, the layout becomes a single pane.
+/// Narrowest the center pane gets, at the default font size, before the layout folds.
 const MIN_CENTER_WIDTH: f32 = 280.;
 const INSPECTOR_EDITOR_MIN_WIDTH: f32 = 100.;
 /// Toolbar room estimates, at the default font size, for the search status
