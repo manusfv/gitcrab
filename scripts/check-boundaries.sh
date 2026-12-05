@@ -4,7 +4,7 @@
 #   1. gitcrab-core has no UI, platform or I/O dependency, including build and
 #      test dependencies on every target.
 #   2. gitcrab-ui reaches Git, settings and updates only through core's
-#      traits: it does not depend on gitcrab-git, gitcrab-settings or
+#      traits. It does not depend on gitcrab-git, gitcrab-settings or
 #      gitcrab-update.
 #   3. The I/O crates (gitcrab-git, gitcrab-settings, gitcrab-update) do not
 #      depend on the UI.

@@ -1,3 +1,6 @@
+//! A repository tab, which is [`GitCrab`] with its toolbar, panes and status
+//! bar. Each pane and dialog lives in a submodule.
+
 mod background;
 mod branch_picker;
 #[cfg(feature = "native-evidence")]
@@ -82,8 +85,8 @@ const GRAPH_LANE_INSET: f32 = 35.;
 const GRAPH_LANE_END: f32 = 16.;
 /// How far inside the graph column a node whose lane is out of view sticks.
 const GRAPH_NODE_EDGE_INSET: f32 = 14.;
-/// Room between a pinned node's centre and the lanes beside it: past a merge
-/// diamond's half-width, so the node sits wholly inside its row's band.
+/// Room between a pinned node's centre and the lanes beside it. It goes past a
+/// merge diamond's half-width, so the node sits wholly inside its row's band.
 const GRAPH_STICKY_PAD: f32 = 8.;
 /// Opacity of a node pinned to the graph column's edge.
 const GRAPH_PINNED_NODE_ALPHA: u8 = 0x8c;
@@ -92,8 +95,8 @@ const GRAPH_EDGE_SHADE: f32 = 18.;
 
 /// Estimated advance of a code character, as a share of the code size.
 const CODE_CHAR_WIDTH: f32 = 0.65;
-/// Diff gutter columns at [`BASE_CODE_SIZE`]: line numbers (one in Split, old
-/// and new in Unified) and the change marker.
+/// Diff gutter columns at [`BASE_CODE_SIZE`]. These are the line numbers (one
+/// in Split, old and new in Unified) and the change marker.
 const DIFF_SPLIT_NUMBER_WIDTH: f32 = 32.;
 const DIFF_UNIFIED_NUMBER_WIDTH: f32 = 72.;
 const DIFF_MARKER_WIDTH: f32 = 9.;
@@ -102,10 +105,10 @@ const DIFF_SPLIT_GUTTER: f32 = DIFF_SPLIT_NUMBER_WIDTH + DIFF_MARKER_WIDTH;
 const DIFF_SIDE_PADDING: f32 = 16.;
 const DIFF_SIDE_GAPS: f32 = 16.;
 
-/// Window widths, at the default font size, below which the layout folds:
-/// to a single pane (plus the rail), and the sidebar to an icon rail. The
-/// rail width keeps the full sidebar at typical half-screen windows while
-/// still leaving the history about 400 px next to the inspector.
+/// Window widths, at the default font size, below which the layout folds to a
+/// single pane (plus the rail), and the sidebar folds to an icon rail. The rail
+/// width keeps the full sidebar at typical half-screen windows while still
+/// leaving the history about 400 px next to the inspector.
 const SINGLE_PANE_BELOW: f32 = 648.;
 const RAIL_BELOW: f32 = 1000.;
 const INSPECTOR_EDITOR_MIN_WIDTH: f32 = 100.;
@@ -168,9 +171,9 @@ fn graph_content_width(width: f32, lane_count: usize) -> f32 {
     }
 }
 
-/// Lane centres in a graph cell: a fixed pitch, shifted left
-/// by how far the column is `scrolled`. A minimized column puts every lane on
-/// the first.
+/// Lane centres in a graph cell. They sit at a fixed pitch, shifted left by how
+/// far the column is `scrolled`. A minimized column puts every lane on the
+/// first.
 fn graph_lane_positions(
     bounds: Bounds<Pixels>,
     scale: f32,
@@ -205,11 +208,10 @@ fn graph_visible_lanes(width: f32, scrolled: f32, scale: f32, lanes: usize) -> R
     (first.max(0.) as usize).min(lanes)..end.min(lanes)
 }
 
-/// Keeps a commit's node inside its graph cell: a node
-/// slides with its lane until it reaches the pin spot near an edge, then
-/// stays there while its lane moves on out of view. Narrowing the column
-/// stacks nodes along its right edge. Returns where to draw the node and
-/// whether it is pinned.
+/// Keeps a commit's node inside its graph cell. A node slides with its lane
+/// until it reaches the pin spot near an edge, then stays there while its lane
+/// moves on out of view. Narrowing the column stacks nodes along its right
+/// edge. Returns where to draw the node and whether it is pinned.
 fn graph_node_x(bounds: Bounds<Pixels>, x: Pixels, scale: f32) -> (Pixels, bool) {
     let (left, right) = graph_pin_positions(bounds, scale);
     if x < left {
@@ -229,9 +231,10 @@ fn graph_pin_positions(bounds: Bounds<Pixels>, scale: f32) -> (Pixels, Pixels) {
     (left, right)
 }
 
-/// The strips along a graph cell's edges where pinned nodes sit: one along each edge with lanes hidden past it. Each is a solid
-/// layer between the lane lines and the nodes, so a lane disappears under it
-/// while a node sliding in stays on top.
+/// The strips along a graph cell's edges where pinned nodes sit, one along each
+/// edge with lanes hidden past it. Each is a solid layer between the lane lines
+/// and the nodes, so a lane disappears under it while a node sliding in stays
+/// on top.
 fn graph_sticky_strips(
     bounds: Bounds<Pixels>,
     scrolled: f32,
@@ -257,12 +260,11 @@ fn graph_sticky_strips(
 }
 
 /// Paints the sticky strips of a graph cell over its lane lines, as their own
-/// layer: a solid background and, on the right strip only, the row's band
-/// colour across the strip's whole width between `band_top` and
-/// `band_bottom`, with the band's `border` at the cell's right edge. Because
-/// that strip has its own band, its edge covers a node gradually as it moves
-/// over it. The left strip shows only the pinned nodes.
-/// Nodes are painted after, on top.
+/// layer. Each has a solid background. The right strip also gets the row's band
+/// colour across its whole width between `band_top` and `band_bottom`, with the
+/// band's `border` at the cell's right edge. Because that strip has its own
+/// band, its edge covers a node gradually as it moves over it. The left strip
+/// shows only the pinned nodes. Nodes are painted after, on top.
 #[allow(clippy::too_many_arguments)]
 fn paint_graph_sticky_strips(
     w: &mut Window,
@@ -485,7 +487,7 @@ impl PendingChange {
     }
 }
 
-/// The bar for an update being installed: filled to `value` percent, or
+/// The bar for an update being installed. It is filled to `value` percent, or
 /// moving when the share is unknown.
 fn update_progress_bar(
     id: &'static str,
@@ -527,7 +529,7 @@ struct RunningWrite {
 enum AppearanceStatus {
     #[default]
     Idle,
-    /// A save is queued; the number identifies it, or 0 while debouncing.
+    /// A save is queued. The number identifies it, or is 0 while debouncing.
     Saving(u64),
     Saved,
     Failed(String),
@@ -1167,7 +1169,7 @@ impl GitCrab {
         if let Some(ok) = mutation_ok {
             self.after_mutation(ok, window, cx);
         }
-        // Writes have landed and the working changes are current: run the
+        // Writes have landed and the working changes are current, so run the
         // command chosen meanwhile.
         if !self.state.busy && !self.state.loading() {
             match self.after_writes.take() {
@@ -1574,7 +1576,7 @@ impl GitCrab {
             .loading_since
             .take()
             .unwrap_or_else(std::time::Instant::now);
-        // Without a job the write was queued or refused; what is on screen
+        // Without a job the write was queued or refused. What is on screen
         // stays as it is until a write actually starts.
         if job.is_some() {
             if self.state.write_touches_patch() {
@@ -1811,8 +1813,8 @@ impl GitCrab {
         let snapshot = self.state.snapshot.as_ref();
         CommandContext {
             repository: snapshot.is_some(),
-            // Index writes do not block commands: a command chosen during
-            // one waits for it (`AfterWrites`).
+            // Index writes do not block commands. A command chosen during one
+            // waits for it (`AfterWrites`).
             busy: self.state.blocking_write() || self.pending_run.is_some(),
             modal: self.settings_open || (window.has_active_dialog(cx) && !self.references_open),
             reviewable: snapshot.is_some_and(|s| s.reviewed.is_some()),
@@ -1990,8 +1992,9 @@ impl GitCrab {
         }
     }
 
-    /// The caret beside Pull: Fetch, then each pull mode with the toolbar
-    /// default checked. Disabled entries keep their reason in the tooltip.
+    /// The caret beside Pull. It offers Fetch, then each pull mode with the
+    /// toolbar default checked. Disabled entries keep their reason in the
+    /// tooltip.
     fn pull_menu(
         &self,
         commands: &CommandContext,
@@ -2322,7 +2325,7 @@ impl GitCrab {
                 .description
                 .update(cx, |s, cx| s.marked_text_range(window, cx).is_some());
         if self.can_commit() && !composing && self.state.busy {
-            // Staging is still being written: commit once it lands, against
+            // Staging is still being written, so commit once it lands, against
             // the index it leaves.
             self.after_writes = Some(AfterWrites::Commit);
             cx.notify();
@@ -2741,10 +2744,13 @@ impl GitCrab {
                                                                     .min_w_0()
                                                                     .flex()
                                                                     .flex_col()
-                                                                    // Not `truncate()`: gpui keeps the first
-                                                                    // measure of no-wrap text, taken here before
-                                                                    // the width is known, so it would clip without
-                                                                    // an ellipsis. A one-line clamp re-measures.
+                                                                    // Not `truncate()`. gpui keeps
+                                                                    // the first measure of no-wrap
+                                                                    // text, taken here before the
+                                                                    // width is known, so it would
+                                                                    // clip without an ellipsis. A
+                                                                    // one-line clamp measures
+                                                                    // again.
                                                                     .child(
                                                                         div()
                                                                             .w_full()
@@ -2946,7 +2952,7 @@ impl Render for GitCrab {
                 - inspector
                 - 2. * SEAM
         };
-        // Split shows both sides only when each can show its lines; otherwise
+        // Split shows both sides only when each can show its lines. Otherwise
         // the diff falls back to Unified and says so.
         let code_scale = self.preferences.code_size / BASE_CODE_SIZE;
         let split_active = self.split
@@ -3021,7 +3027,7 @@ impl Render for GitCrab {
             )
         });
         let load_more_offered = searching && self.search_matches.is_empty() && more_history;
-        // Room taken by controls beside the selectors and search: the
+        // Room taken by controls beside the selectors and search. That is the
         // Appearance button, match navigation while searching and, in the
         // single-pane layout, References. Single-pane widths never centre the
         // actions, so References can be counted on this side too.
@@ -3081,8 +3087,8 @@ impl Render for GitCrab {
                 if command != Command::Pull {
                     return button.into_any_element();
                 }
-                // Pull is a split button: the main part pulls in the default
-                // mode, the caret offers Fetch and every pull mode.
+                // Pull is a split button. The main part pulls in the default
+                // mode, and the caret offers Fetch and every pull mode.
                 div()
                     .flex()
                     .items_center()
@@ -3146,7 +3152,8 @@ impl Render for GitCrab {
                 )
             })
             .child({
-                // Open, Clone and Create come first; the rest follow `recent`.
+                // Open, Clone and Create come first, and the rest follow
+                // `recent`.
                 const STARTS: usize = 3;
                 let choices = recent
                     .iter()
@@ -3592,8 +3599,8 @@ impl GitCrab {
 }
 
 impl GitCrab {
-    /// The bottom bar: what this tab is doing on the left; the fetch time,
-    /// Activity, update progress, version and warnings on the right, with a
+    /// The bottom bar. What this tab is doing sits on the left. The fetch time,
+    /// Activity, update progress, version and warnings sit on the right, with a
     /// rule between each.
     fn render_status_bar(&self, cx: &mut Context<Self>) -> Div {
         let status = if self.state.busy {
@@ -3605,7 +3612,8 @@ impl GitCrab {
         } else if self.state.error {
             String::new()
         } else if self.state.notice.is_empty() {
-            // Git's own output follows on later lines; Activity shows it in full.
+            // Git's own output follows on later lines, and Activity shows it in
+            // full.
             self.activity
                 .front()
                 .and_then(|record| record.summary().lines().next().map(str::to_owned))
@@ -3774,7 +3782,7 @@ mod graph_geometry_tests {
                 assert_eq!(collapsed(lane), first);
             }
             assert_eq!(expanded(0), first);
-            // Lanes past the edge are not squeezed in; the column scrolls to them.
+            // Lanes past the edge are not squeezed in. The column scrolls to them.
             let pitch = f32::from(expanded(1) - expanded(0));
             assert!((pitch - GRAPH_LANE_PITCH).abs() < 0.01);
             assert!((f32::from(expanded(49) - expanded(0)) - 49. * pitch).abs() < 0.01);
@@ -3803,7 +3811,6 @@ mod graph_geometry_tests {
                     let edge = f32::from(x(lane) - graph_stroke(scale) / 2.) * scale;
                     assert!((edge - edge.round()).abs() < 0.001);
                 }
-                // Scrolling moves every lane left by about the scrolled amount.
                 let shift = f32::from(unscrolled(3) - x(3));
                 assert!((shift - scrolled).abs() <= 1. / scale);
             }
@@ -3813,7 +3820,7 @@ mod graph_geometry_tests {
     #[::core::prelude::v1::test]
     fn nodes_out_of_view_stick_to_the_nearer_column_edge() {
         let bounds = Bounds::new(point(px(200.), px(0.)), size(px(140.), px(30.)));
-        // 21 lanes need 451px: 311px of scrolling.
+        // 21 lanes need 451px, which is 311px of scrolling.
         let max = graph_content_width(140., 21) - 140.;
         for scale in [1., 1.25, 2.] {
             let node = |lane: usize, scrolled| {
@@ -3826,7 +3833,6 @@ mod graph_geometry_tests {
             let (right, pinned) = node(9, 0.);
             assert!(pinned);
             assert!(right < bounds.right() && right > bounds.right() - px(20.));
-            // Every lane past the edge stacks in the same place.
             assert_eq!(node(20, 0.).0, right);
             // A node slides with its lane and stops where it reaches the pin
             // spot, without jumping, as the lanes move under it.
@@ -3844,13 +3850,11 @@ mod graph_geometry_tests {
             assert!(strips[0].left() < right - px(6.));
             assert_eq!(strips[0].right(), bounds.right());
             assert_eq!(strips[0].size.height, bounds.size.height);
-            // Scrolled right, early lanes stick to the left edge instead.
             let (left, pinned) = node(0, 200.);
             assert!(pinned);
             assert!(left > bounds.left() && left < bounds.left() + px(20.));
             let x = graph_lane_positions(bounds, scale, 200.);
             assert_eq!(node(10, 200.), (x(10), false));
-            // Scrolled partway, both edges have a strip; at the end, only the left.
             assert_eq!(graph_sticky_strips(bounds, 200., max, scale).len(), 2);
             let strips = graph_sticky_strips(bounds, max, max, scale);
             assert_eq!(strips.len(), 1);

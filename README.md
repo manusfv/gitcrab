@@ -17,14 +17,14 @@
 </p>
 
 <p align="center">
-  <a href="#install"><b>Install</b></a> ·
-  <a href="#features"><b>Features</b></a> ·
-  <a href="#build-from-source"><b>Build from source</b></a> ·
+  <a href="#install"><b>Install</b></a> |
+  <a href="#features"><b>Features</b></a> |
+  <a href="#build-from-source"><b>Build from source</b></a> |
   <a href="#contributing"><b>Contributing</b></a>
 </p>
 
 <p align="center">
-  <img alt="GitCrab showing GitCrab's own history: branch sidebar, a lane graph with linked branch and tag labels, and the details of the selected commit" src="docs/images/gitcrab-history.png" width="100%">
+  <img alt="GitCrab showing its own history, with the branch sidebar, a lane graph with linked branch and tag labels, and the details of the selected commit" src="docs/images/gitcrab-history.png" width="100%">
 </p>
 
 GitCrab is a desktop Git client written in Rust and drawn on the GPU with [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui). It runs your installed Git, so your config, hooks, credential helper and SSH agent work as they do in the terminal. It starts fast, stays responsive on large histories, and checks every write against the repository before running it.
@@ -35,7 +35,7 @@ GitCrab is a desktop Git client written in Rust and drawn on the GPU with [GPUI]
 ## Features
 
 - **History you can read.** Each branch gets its own coloured lane in the graph, and branch and tag labels link to their commits. Older commits load as you scroll. Search the loaded history, and keep several repositories open in tabs.
-- **Every ref in one sidebar.** Local branches grouped by folder, remotes, tags, worktrees and stashes. Right-click any of them for its actions: create, lock or remove a worktree, apply, pop, rename or drop a stash.
+- **Every ref in one sidebar.** Local branches grouped by folder, remotes, tags, worktrees and stashes. Right-click any of them for its actions, such as create, lock or remove a worktree, apply, pop, rename or drop a stash.
 - **Unified or side-by-side diffs.** Jump between hunks, show whitespace, find text inside the diff, and copy lines or a patch.
 - **Stage by file, hunk or line.** Select the rows you want and stage, unstage or discard only those, then write a summary and description and commit.
 - **One-click operations.** Checkout, branch, merge, cherry-pick, revert, stash, fetch, pull (fast-forward, merge or rebase) and push. GitCrab never force-pushes, and Undo reverses commits, checkouts, new branches, stashes, merges, cherry-picks and reverts.
@@ -43,9 +43,9 @@ GitCrab is a desktop Git client written in Rust and drawn on the GPU with [GPUI]
 - **Start anywhere.** Open, clone or create a repository from the start screen, and reopen recent ones.
 
 <p align="center">
-  <img alt="Close-ups: the sidebar with local branches and remotes, graph lanes with branch labels, and the commit details panel" src="docs/images/gitcrab-closeups.png" width="100%">
+  <img alt="Close-ups of the sidebar with local branches and remotes, graph lanes with branch labels, and the commit details panel" src="docs/images/gitcrab-closeups.png" width="100%">
   <br>
-  <sub>Branches grouped by folder · lanes with linked labels · full commit details</sub>
+  <sub>Branches grouped by folder, lanes with linked labels, and full commit details</sub>
 </p>
 
 <p align="center">
@@ -61,16 +61,16 @@ Download the file for your system from the [latest release](https://github.com/m
 | System | Installer (recommended) | Standalone |
 | --- | --- | --- |
 | **Windows** 10/11, x64 | `gitcrab-windows-x86_64-setup.exe` | `gitcrab-windows-x86_64.zip` |
-| **macOS**, Apple Silicon | `gitcrab-macos-arm64.dmg` | — |
-| **macOS**, Intel | `gitcrab-macos-x86_64.dmg` | — |
+| **macOS**, Apple Silicon | `gitcrab-macos-arm64.dmg` | None |
+| **macOS**, Intel | `gitcrab-macos-x86_64.dmg` | None |
 | **Linux**, x64 | `gitcrab-linux-x86_64.AppImage` | `gitcrab-linux-x86_64.tar.gz` |
 
-Not sure which Mac you have? Apple menu → **About This Mac**: "Apple M…" is Apple Silicon. Windows and Linux on ARM are not built yet.
+Not sure which Mac you have? Apple menu → **About This Mac**. If the chip says "Apple M…", it is Apple Silicon. Windows and Linux on ARM are not built yet.
 
 <details>
 <summary><b>Windows</b></summary>
 
-Run the setup `.exe`. It installs for the current user without an administrator prompt and adds a Start menu entry. The installer is not code-signed yet, so SmartScreen may warn: choose **More info → Run anyway**.
+Run the setup `.exe`. It installs for the current user without an administrator prompt and adds a Start menu entry. The installer is not code-signed yet, so SmartScreen may warn. Choose **More info → Run anyway**.
 
 The `.zip` holds a standalone `gitcrab.exe` that runs from any folder.
 
@@ -79,7 +79,7 @@ The `.zip` holds a standalone `gitcrab.exe` that runs from any folder.
 <details>
 <summary><b>macOS</b></summary>
 
-Open the `.dmg` and drag **GitCrab** onto **Applications** (or any other folder; the app is self-contained).
+Open the `.dmg` and drag **GitCrab** onto **Applications** (or any other folder, since the app is self-contained).
 
 The macOS builds are not signed yet, so macOS blocks the first launch with "GitCrab can't be opened" or "Apple could not verify…". Open it once with **System Settings → Privacy & Security → Open Anyway** (on macOS 14 and older you can also Control-click the app and choose **Open**), or remove the download quarantine after [checking the download](#verify-a-download):
 
@@ -97,7 +97,7 @@ chmod +x gitcrab-linux-x86_64.AppImage
 ./gitcrab-linux-x86_64.AppImage
 ```
 
-GitCrab needs a working Vulkan driver. The `.tar.gz` holds a standalone `gitcrab` binary built on Ubuntu 24.04: it needs glibc 2.39 or newer and the system's X11/Wayland, xkbcommon, fontconfig, freetype and Vulkan libraries. If it doesn't start, `ldd gitcrab | grep "not found"` lists what is missing.
+GitCrab needs a working Vulkan driver. The `.tar.gz` holds a standalone `gitcrab` binary built on Ubuntu 24.04. It needs glibc 2.39 or newer and the system's X11/Wayland, xkbcommon, fontconfig, freetype and Vulkan libraries. If it doesn't start, `ldd gitcrab | grep "not found"` lists what is missing.
 
 </details>
 
@@ -119,7 +119,7 @@ On Windows, compare `Get-FileHash <file>` with the matching line.
 
 Open, clone or create a repository from the start screen. Before GitCrab reads a repository it asks you to trust it, because trusted Git configuration can run programs such as hooks, filters and signing tools. It remembers your answer, asks again if the repository's resolved paths change, and can trust every repository in a parent folder at once.
 
-GitCrab uses the Git on `PATH`. To use a specific installation, set `GITCRAB_GIT` to its absolute path. Inherited `GIT_*` environment variables are ignored; the normal system, user and repository config apply.
+GitCrab uses the Git on `PATH`. To use a specific installation, set `GITCRAB_GIT` to its absolute path. Inherited `GIT_*` environment variables are ignored, and the normal system, user and repository config apply.
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
@@ -148,7 +148,7 @@ On macOS, use <kbd>Cmd</kbd> where the table says <kbd>Ctrl</kbd> and <kbd>Optio
 
 You need [Rust 1.99.1](https://www.rust-lang.org/tools/install) (`rust-toolchain.toml` selects it), [Git 2.43 or newer](https://git-scm.com/downloads), and your platform's native build tools:
 
-- **Windows:** the Rust MSVC toolchain, Visual Studio C++ build tools and the Windows SDK. Release builds use the SDK's shader compiler; if it isn't found, set `GPUI_FXC_PATH` to the path of `fxc.exe`.
+- **Windows:** the Rust MSVC toolchain, Visual Studio C++ build tools and the Windows SDK. Release builds use the SDK's shader compiler. If it isn't found, set `GPUI_FXC_PATH` to the path of `fxc.exe`.
 - **macOS:** full Xcode, for the Metal tools. Build separately for each architecture.
 - **Linux:** a desktop session with a working Vulkan driver, and these packages (Ubuntu 24.04):
 
@@ -178,7 +178,7 @@ The code is a Cargo workspace whose crates keep the Git, graph and diff logic te
 | Crate | Role |
 | --- | --- |
 | [`core`](crates/core) | Repository models, graph and diff logic, the controller. No UI and no I/O. |
-| [`git`](crates/git) | The Git worker: runs Git and answers core's requests. |
+| [`git`](crates/git) | The Git worker, which runs Git and answers core's requests. |
 | [`settings`](crates/settings) | Preferences, session and repository trust files. |
 | [`update`](crates/update) | Checks, verifies and installs updates. |
 | [`ui`](crates/ui) | GPUI views and components. |
@@ -194,9 +194,9 @@ scripts/check-boundaries.sh                      # crate boundaries + core tests
 cargo test --locked --workspace --all-features
 ```
 
-CI runs the same checks and a release build on Windows, Linux, Apple Silicon and Intel macOS. The Git worker's tests create throwaway repositories with the Git on `PATH`; set `GITCRAB_TEST_GIT` to an absolute path to test another installation.
+CI runs the same checks and a release build on Windows, Linux, Apple Silicon and Intel macOS. The Git worker's tests create throwaway repositories with the Git on `PATH`. Set `GITCRAB_TEST_GIT` to an absolute path to test another installation.
 
-Maintainers: see [Releasing](docs/releasing.md) and [Updates](docs/updates.md).
+Maintainers can read [Releasing](docs/releasing.md) and [Updates](docs/updates.md).
 
 ## License
 

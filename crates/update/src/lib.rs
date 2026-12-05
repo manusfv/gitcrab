@@ -1,28 +1,28 @@
 //! Updates behind [`gitcrab_core::updates::Updater`].
 //!
 //! [`ManifestUpdater`] reads the release manifest of a channel with
-//! `cargo-packager-updater`. Each release publishes one manifest per channel
-//! in that crate's JSON format (`version`, `notes`, `pub_date` and a
-//! `platforms` object keyed `<os>-<arch>`, such as `windows-x86_64`,
-//! `linux-x86_64`, `macos-aarch64` or `macos-x86_64`, each with `url`,
-//! `signature` and `format`). See `docs/updates.md`.
+//! `cargo-packager-updater`. Each release publishes one manifest per channel in
+//! that crate's JSON format (`version`, `notes`, `pub_date` and a `platforms`
+//! object keyed `<os>-<arch>`, such as `windows-x86_64`, `linux-x86_64`,
+//! `macos-aarch64` or `macos-x86_64`, each with `url`, `signature` and
+//! `format`). See `docs/updates.md`.
 //!
 //! The manifest entry the last check found is kept, so a download fetches
-//! exactly that bundle and verifies it against that entry's minisign
-//! signature and [`UPDATE_PUBLIC_KEY`]. Only a verified bundle is kept for
-//! installing, and installing hands it to `cargo-packager-updater`:
+//! exactly that bundle and verifies it against that entry's minisign signature
+//! and [`UPDATE_PUBLIC_KEY`]. Only a verified bundle is kept for installing,
+//! and installing hands it to `cargo-packager-updater`:
 //!
-//! - Windows: the bundle is the per-user NSIS setup. It is saved to a
-//!   temporary file and started with [`WINDOWS_INSTALLER_ARGS`] through a
-//!   hidden PowerShell, and this process exits at once. The setup shows no
-//!   window and starts GitCrab again when it finishes.
+//! - Windows: the bundle is the per-user NSIS setup. It is saved to a temporary
+//!   file and started with [`WINDOWS_INSTALLER_ARGS`] through a hidden
+//!   PowerShell, and this process exits at once. The setup shows no window and
+//!   starts GitCrab again when it finishes.
 //! - Linux: the bundle is the AppImage. It replaces the file in `$APPIMAGE`,
-//!   keeping its permissions; the old one is restored if writing fails.
-//! - macOS: the bundle is `GitCrab.app.tar.gz`. It is unpacked to a
-//!   temporary folder that then replaces the running `GitCrab.app`.
+//!   keeping its permissions. The old one is restored if writing fails.
+//! - macOS: the bundle is `GitCrab.app.tar.gz`. It is unpacked to a temporary
+//!   folder that then replaces the running `GitCrab.app`.
 //!
 //! The decisions (which channel, when to check, what counts as newer, which
-//! copies can install) come from `gitcrab-core`; this crate fetches, checks
+//! copies can install) come from `gitcrab-core`. This crate fetches, checks
 //! signatures, inspects how GitCrab was installed and runs the install.
 use cargo_packager_updater::{
     http::header::USER_AGENT, semver::Version, url::Url, Config, Error, Update, UpdaterBuilder,
@@ -40,14 +40,14 @@ use std::{
 };
 use tokio::sync::{oneshot, watch};
 
-/// The minisign public key update bundles are signed with (the contents of
-/// the `.pub` file from `cargo packager signer generate`; see
+/// The minisign public key update bundles are signed with. It is the contents
+/// of the `.pub` file from `cargo packager signer generate` (see
 /// `docs/updates.md`). Its private half signs releases in CI. Replacing it
 /// means copies built with the old key can no longer install updates and must
 /// be updated by hand once.
 pub const UPDATE_PUBLIC_KEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVGOTVDNjNDOTM3Q0QwMEUKUldRTzBIeVRQTWFWWHhzT0RnSHoxSk94Szl0Mm5XcHlrN3ByNkFLSFp4a3FYamtGUVB1a3RCS0YK";
 
-/// Where each channel's manifest is published: `<base>/<channel>.json`.
+/// Where each channel's manifest is published, as `<base>/<channel>.json`.
 const MANIFEST_BASE: &str = "https://raw.githubusercontent.com/manusfv/gitcrab/update-manifests";
 
 /// Overrides the manifest URL, for testing against another server. A
@@ -59,10 +59,10 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 /// Longest time a bundle download may take, start to finish.
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 
-/// What the NSIS setup is started with: `/S` runs it with no window, `/R`
-/// makes it start GitCrab once installed (the template honours `/R` only in
-/// silent or passive mode), and `/NS` keeps it from recreating shortcuts the
-/// user removed. The setup installs per user, so it never asks to elevate.
+/// What the NSIS setup is started with. `/S` runs it with no window. `/R` makes
+/// it start GitCrab once installed (the template honours `/R` only in silent or
+/// passive mode). `/NS` keeps it from recreating shortcuts the user removed.
+/// The setup installs per user, so it never asks to elevate.
 pub const WINDOWS_INSTALLER_ARGS: [&str; 3] = ["/S", "/R", "/NS"];
 
 fn windows_config() -> WindowsConfig {
@@ -323,8 +323,9 @@ fn download_verified(
         })
 }
 
-/// The program to start once `update` is installed: the AppImage or app
-/// bundle that was replaced. On Windows the installer starts GitCrab itself.
+/// The program to start once `update` is installed, which is the AppImage or
+/// app bundle that was replaced. On Windows the installer starts GitCrab
+/// itself.
 fn restart_target(update: &Update) -> Result<PathBuf, String> {
     if cfg!(windows) {
         std::env::current_exe().map_err(|error| format!("Could not find GitCrab: {error}"))
@@ -348,7 +349,7 @@ fn packaging() -> Packaging {
     }
 }
 
-/// The GitCrab setup writes `uninstall.exe` next to `gitcrab.exe`; a zip
+/// The GitCrab setup writes `uninstall.exe` next to `gitcrab.exe`, and a zip
 /// has none.
 fn windows_packaging(exe: &Path) -> Packaging {
     match exe.parent() {
@@ -604,9 +605,9 @@ mod tests {
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
-    /// A minisign key pair made for this test run only, encoded the way
-    /// `cargo packager signer` writes keys and signatures: base64 of the
-    /// minisign text files. Never used to sign anything real.
+    /// A minisign key pair made for this test run only, encoded the way `cargo
+    /// packager signer` writes keys and signatures, as base64 of the minisign
+    /// text files. Never used to sign anything real.
     struct TestKey(minisign::KeyPair);
 
     impl TestKey {
@@ -655,7 +656,6 @@ mod tests {
     fn download(updater: &ManifestUpdater) -> (Result<(), String>, DownloadProgress) {
         let UpdateDownload { progress, done } = updater.download("9.0.0").unwrap();
         let result = done.blocking_recv().unwrap();
-        // The progress channel closed before the reply.
         assert!(progress.has_changed().is_err());
         let last = *progress.borrow();
         (result, last)

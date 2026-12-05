@@ -1,7 +1,7 @@
 //! Filesystem notifications for worktree and Git metadata changes.
 //!
 //! Which changes matter, and how they coalesce, is decided in
-//! [`gitcrab_core::watch`]; this module only connects the platform watcher.
+//! [`gitcrab_core::watch`]. This module only connects the platform watcher.
 pub use gitcrab_core::watch::Change;
 use gitcrab_core::{platform::RepositoryLocation, watch::WatchScope};
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
@@ -22,12 +22,12 @@ pub struct Changes {
     probe: Probe,
 }
 
-/// A watcher self-test: writes a marker file into the shared Git directory
+/// A watcher self-test. It writes a marker file into the shared Git directory
 /// and expects the watcher to report it. A watcher that stopped delivering
 /// events without an error is caught this way.
 ///
-/// The marker is irrelevant to [`WatchScope::is_relevant`], so it never
-/// causes a refresh, in this tab or in another tab on the same repository.
+/// The marker is irrelevant to [`WatchScope::is_relevant`], so it never causes
+/// a refresh, in this tab or in another tab on the same repository.
 #[derive(Clone)]
 pub struct Probe {
     file: Arc<PathBuf>,
@@ -54,8 +54,8 @@ impl Probe {
         }
     }
 
-    /// Whether to send a probe now: none is outstanding and the last was
-    /// sent at least [`PROBE_INTERVAL`] ago.
+    /// Whether to send a probe now. That is when none is outstanding and the
+    /// last was sent at least [`PROBE_INTERVAL`] ago.
     pub fn due(&self) -> bool {
         let state = self.state.lock().unwrap();
         !state.waiting

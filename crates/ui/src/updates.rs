@@ -1,10 +1,10 @@
-//! Updates shared by every window: the installed [`Updater`], the latest
-//! check, the automatic schedule, the user's answers to an available release
-//! and the progress of installing it.
+//! Updates shared by every window. That covers the installed [`Updater`], the
+//! latest check, the automatic schedule, the user's answers to an available
+//! release and the progress of installing it.
 //!
-//! The rules live in [`gitcrab_core::updates`]; this module keeps the state
-//! in a gpui global. Views observe the global to redraw. The workspace
-//! decides when installing is safe and restarts GitCrab afterwards.
+//! The rules live in [`gitcrab_core::updates`]. This module keeps the state in
+//! a gpui global, and views observe the global to redraw. The workspace decides
+//! when installing is safe and restarts GitCrab afterwards.
 use gitcrab_core::updates::{self as rules, UpdateDownload, Updater};
 pub use gitcrab_core::updates::{AvailableUpdate, InstallSupport, UpdateChannel};
 use gpui::{App, BorrowAppContext as _, Global, Task};
@@ -36,7 +36,7 @@ pub enum Install {
     Idle,
     /// Downloading, with the share received when the size is known.
     Downloading(Option<u8>),
-    /// Replacing GitCrab; it restarts next.
+    /// Replacing GitCrab. It restarts next.
     Installing,
     /// The last attempt failed. The user can try again.
     Failed(String),
@@ -56,7 +56,7 @@ pub(crate) struct Updates {
     install: Install,
     /// The release downloaded and verified, ready to install.
     downloaded: Option<String>,
-    /// Identifies the check in flight; results of older checks are dropped.
+    /// Identifies the check in flight. Results of older checks are dropped.
     generation: u64,
     /// The latest result came from a manual check, which shows a release
     /// even if the user skipped it.
@@ -97,8 +97,8 @@ pub fn status(cx: &App) -> Status {
         .unwrap_or_default()
 }
 
-/// The release to announce in the workspace, if any: available, not closed
-/// this session, and not skipped unless the user asked for this check.
+/// The release to announce in the workspace, if any. It must be available, not
+/// closed this session, and not skipped unless the user asked for this check.
 pub fn notice(cx: &mut App) -> Option<AvailableUpdate> {
     let skipped = crate::preferences::current(cx).skipped_update;
     let updates = cx.try_global::<Updates>()?;
@@ -174,8 +174,8 @@ fn set_install(install: Install, cx: &mut App) {
     }
 }
 
-/// Downloads and verifies `version` unless that is already done. Resolves
-/// once the bundle is ready to install; failures are shown in the notice.
+/// Downloads and verifies `version` unless that is already done. Resolves once
+/// the bundle is ready to install. Failures are shown in the notice.
 pub fn download_update(version: &str, cx: &mut App) -> Task<Result<(), String>> {
     let Some(updates) = cx.try_global::<Updates>() else {
         return Task::ready(Err("Updates are off.".into()));
@@ -220,8 +220,8 @@ pub fn download_update(version: &str, cx: &mut App) -> Task<Result<(), String>> 
     })
 }
 
-/// Installs the downloaded `version`. Resolves to the program to start in
-/// place of this one; the caller saves state first and restarts after.
+/// Installs the downloaded `version`. Resolves to the program to start in place
+/// of this one. The caller saves state first and restarts after.
 pub fn install_update(version: &str, cx: &mut App) -> Task<Result<PathBuf, String>> {
     let Some(updates) = cx.try_global::<Updates>() else {
         return Task::ready(Err("Updates are off.".into()));

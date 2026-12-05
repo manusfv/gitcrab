@@ -554,12 +554,11 @@ impl Git {
         }
     }
 
-    /// Decides what a Checkout of `target` does when it names a
-    /// remote-tracking branch (`origin/main` or `refs/remotes/origin/main`)
-    /// rather than a local branch: switch to the local branch that tracks it,
-    /// create a local branch of the same name tracking it, or, when a local
-    /// branch of that name tracks something else, detach. `None` for any
-    /// other target.
+    /// Decides what a Checkout of `target` does when it names a remote-tracking
+    /// branch (`origin/main` or `refs/remotes/origin/main`) rather than a local
+    /// branch. It switches to the local branch that tracks it, or creates a
+    /// local branch of the same name tracking it. When a local branch of that
+    /// name tracks something else, it detaches. `None` for any other target.
     pub(crate) fn remote_checkout(
         &self,
         target: &str,
@@ -672,7 +671,7 @@ impl Git {
         .map(|_| ())
     }
     /// The full local or remote-tracking branch ref that `revision` names, as
-    /// Git resolves it; `None` for commit IDs, tags and other revisions.
+    /// Git resolves it. `None` for commit IDs, tags and other revisions.
     pub(crate) fn branch_ref(&self, revision: &str) -> GitResult<Option<String>> {
         validate_revision(revision)?;
         // rev-parse echoes `--end-of-options` among the names it prints.
@@ -762,13 +761,13 @@ impl Git {
         self.write(&["stash", "pop", "--index"]).map(|_| ())
     }
 
-    /// Applies stash commit `id` like `git stash pop --index`: staged changes
-    /// return to the index and the rest to the working tree. Returns whether
-    /// the staged changes were restored.
+    /// Applies stash commit `id` like `git stash pop --index`, so staged
+    /// changes return to the index and the rest to the working tree. Returns
+    /// whether the staged changes were restored.
     ///
-    /// When Git cannot rebuild the stashed index on the current one (it says
-    /// to try without `--index`), it has changed nothing. That is checked
-    /// before the stash is applied again with every change unstaged.
+    /// When Git cannot rebuild the stashed index on the current one (it says to
+    /// try without `--index`), it has changed nothing. That is checked before
+    /// the stash is applied again with every change unstaged.
     ///
     /// # Errors
     ///
@@ -948,7 +947,7 @@ impl Git {
     }
 
     // Undo journal support (`crate::journal`). Reads report what the journal's
-    // preconditions need; writes are the reversing commands it reviews.
+    // preconditions need, and writes are the reversing commands it reviews.
 
     /// Full symbolic ref of HEAD (empty when detached) and its commit ID
     /// (empty for an unborn branch).
@@ -1062,8 +1061,8 @@ impl Git {
     }
 
     /// Whether the working tree and index hold exactly the tracked state that
-    /// the stash-shaped commit `state` records: its tree for the working tree
-    /// and its second parent's tree for the index.
+    /// the stash-shaped commit `state` records. Its tree stands for the working
+    /// tree and its second parent's tree for the index.
     pub(crate) fn tracked_state_matches(&self, state: &str) -> GitResult<bool> {
         validate_revision(state)?;
         let index = format!("{state}^2");
@@ -1084,8 +1083,8 @@ impl Git {
             &index,
             "--",
         ];
-        // Both comparisons run at once; their results are read in the
-        // original order, so the first difference or error still decides.
+        // Both comparisons run at once. Their results are read in the original
+        // order, so the first difference or error still decides.
         let (worktree, index) = std::thread::scope(|scope| {
             let index = scope.spawn(|| self.output(index_args));
             (self.output(worktree_args), index.join())

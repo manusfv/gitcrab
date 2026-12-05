@@ -1,8 +1,8 @@
-//! The Git worker: runs Git for a trusted worktree and answers
+//! The Git worker. It runs Git for a trusted worktree and answers
 //! [`gitcrab_core::service::Request`]s.
 //!
 //! [`Backend`] implements [`GitBackend`] and is the only way the app reaches
-//! Git. Everything here is I/O; the decisions it reports are made in
+//! Git. Everything here is I/O, and the decisions it reports are made in
 //! `gitcrab-core`.
 
 pub mod git;

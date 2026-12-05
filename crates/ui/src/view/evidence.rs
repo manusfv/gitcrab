@@ -6,8 +6,8 @@ use super::*;
 const STAGE_BENCH_WRITES: usize = 10;
 
 /// Timings of scripted whole-file writes through the real view, for the
-/// `stagefiles` capture view: stage the first unstaged file, unstage it,
-/// and repeat.
+/// `stagefiles` capture view. The script stages the first unstaged file,
+/// unstages it, and repeats.
 #[cfg(feature = "native-evidence")]
 #[derive(Default)]
 pub(super) struct StageBench {
@@ -16,7 +16,7 @@ pub(super) struct StageBench {
     staged_last: bool,
     current: std::rc::Rc<std::cell::RefCell<Option<StageSample>>>,
     samples: std::rc::Rc<std::cell::RefCell<Vec<serde_json::Value>>>,
-    /// When the last write settled; requests completing after it, while the
+    /// When the last write settled. Requests completing after it, while the
     /// script pauses like a person would, are recorded as idle work.
     settled_at: Option<std::time::Instant>,
 }
@@ -120,7 +120,7 @@ impl GitCrab {
         if !responded || self.state.busy || self.state.loading() {
             return;
         }
-        // Everything has settled: time the frame that shows it, then go on.
+        // Everything has settled, so time the frame that shows it, then go on.
         let Some(sample) = self.stage_bench.current.borrow_mut().take() else {
             return;
         };
@@ -415,7 +415,7 @@ const BENCH_TICKS: usize = 480;
 
 /// Sends one synthetic wheel step per frame at `position`, down for half the
 /// run and back up for the rest. The root view's last paint stamps the frame's
-/// CPU time from the event to the end of painting; presentation is not timed.
+/// CPU time from the event to the end of painting. Presentation is not timed.
 #[cfg(feature = "native-evidence")]
 fn bench_frame(
     bench: std::rc::Rc<std::cell::RefCell<FrameBench>>,

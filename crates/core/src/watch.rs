@@ -1,8 +1,8 @@
 //! Which filesystem changes matter to an open repository, and how a burst of
 //! them collapses into one refresh.
 //!
-//! The UI's watcher reports raw events; these rules decide whether a refresh
-//! is needed and whether it must reread metadata and history.
+//! The UI's watcher reports raw events. These rules decide whether a refresh is
+//! needed and whether it must reread metadata and history.
 use crate::git::OPERATION_MARKERS;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -54,7 +54,7 @@ impl Change {
         };
     }
 
-    /// A change that rereads everything: a watcher error, or a rescan that
+    /// A change that rereads everything, after a watcher error or a rescan that
     /// may have missed events.
     pub fn interrupted(error: Option<String>) -> Self {
         Self {
@@ -65,12 +65,12 @@ impl Change {
         }
     }
 
-    /// The worktree paths to test against Git's ignore rules before
-    /// refreshing, or `None` when the change needs a refresh regardless:
-    /// an error, a metadata change, or paths that were not kept.
+    /// The worktree paths to test against Git's ignore rules before refreshing.
+    /// `None` when the change needs a refresh regardless, after an error, a
+    /// metadata change, or when the paths were not kept.
     ///
-    /// When Git ignores every one of these paths, the change cannot alter
-    /// what GitCrab shows and needs no refresh.
+    /// When Git ignores every one of these paths, the change cannot alter what
+    /// GitCrab shows and needs no refresh.
     pub fn ignorable_paths(&self) -> Option<&BTreeSet<PathBuf>> {
         if self.error.is_some() || self.metadata_dirty {
             return None;
@@ -83,7 +83,7 @@ impl Change {
 
 impl WatchScope {
     /// Whether a change at `path` can affect what GitCrab shows. Lock files in
-    /// Git metadata and objects are ignored; worktree files always count.
+    /// Git metadata and objects are ignored, and worktree files always count.
     pub fn is_relevant(&self, path: &Path) -> bool {
         let (relative, local) = if let Ok(relative) = path.strip_prefix(&self.git) {
             (relative, true)
@@ -219,10 +219,9 @@ mod tests {
         pending.absorb(scope.change_for([&other, &build]).unwrap());
         let paths: Vec<_> = pending.ignorable_paths().unwrap().iter().collect();
         assert_eq!(paths, [&other, &build]);
-        // Metadata needs a refresh whatever the worktree paths are.
         pending.absorb(scope.change_for([&head]).unwrap());
         assert!(pending.ignorable_paths().is_none());
-        // So does an interruption, which cannot name what changed.
+        // An interruption cannot name what changed.
         let mut interrupted = scope.change_for([&build]).unwrap();
         interrupted.absorb(Change::interrupted(None));
         assert!(interrupted.ignorable_paths().is_none());

@@ -1,7 +1,7 @@
 //! Repository data and write outcomes shared by the Git worker and the UI.
 //!
-//! The worker that runs Git lives in the `gitcrab-git` crate. This module
-//! holds what it reports: parsed repository types, remote state and write
+//! The worker that runs Git lives in the `gitcrab-git` crate. This module holds
+//! what it reports, which is parsed repository types, remote state and write
 //! failures.
 
 /// Git query result with a user-facing error message.

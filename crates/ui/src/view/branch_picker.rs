@@ -12,8 +12,9 @@ use std::rc::Rc;
 const MIN_POPUP_WIDTH: f32 = 260.;
 
 impl GitCrab {
-    /// Builds the branch control: kicker "branch", the checked-out branch as
-    /// its value, and a dropdown with a search field over local branches.
+    /// Builds the branch control. Its kicker is "branch", its value is the
+    /// checked-out branch, and it opens a dropdown with a search field over
+    /// local branches.
     pub(super) fn branch_picker(
         &self,
         width: Pixels,

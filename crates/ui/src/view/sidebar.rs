@@ -1,3 +1,5 @@
+//! The reference sidebar, with branches, remotes, tags, worktrees and stashes.
+
 use super::stashes::stash_menu;
 use super::worktrees::{worktree_menu, WorktreeCommand};
 use super::*;
@@ -35,8 +37,8 @@ type EntryMenu = Rc<dyn Fn(&mut Window, &mut App) -> ContextMenu>;
 /// row scrolls into view. `None` once the snapshot no longer has it.
 type EntryBuilder = Rc<dyn Fn(&GitCrab, usize, &mut Context<GitCrab>) -> Option<TreeEntry>>;
 
-/// A worktree's uncommitted changes: added,
-/// modified and deleted counts, each only when there are some.
+/// A worktree's uncommitted changes as added, modified and deleted counts, each
+/// only when there are some.
 fn change_counts(changes: gitcrab_core::git::WorktreeChanges) -> Div {
     let count = |n: usize, sign: &str, role: Role| {
         (n > 0).then(|| div().text_role(role).child(format!("{sign}{n}")))
@@ -54,7 +56,7 @@ fn change_counts(changes: gitcrab_core::git::WorktreeChanges) -> Div {
 /// The reference a sidebar context menu acts on.
 struct MenuReference {
     kind: ReferenceKind,
-    /// What Checkout, Merge and Create branch resolve: a branch name or full ref.
+    /// What Checkout, Merge and Create branch resolve, a branch name or full ref.
     target: String,
     /// The short name people see and copy.
     label: String,
@@ -168,7 +170,7 @@ fn reference_menu(view: Entity<GitCrab>, reference: MenuReference) -> EntryMenu 
     })
 }
 
-/// A section header's menu: one command, such as Fetch for Remotes.
+/// A section header's menu, with one command such as Fetch for Remotes.
 fn command_menu(view: Entity<GitCrab>, commands: &'static [Command]) -> EntryMenu {
     Rc::new(move |w, cx| {
         let context = view.update(cx, |v, cx| v.command_context(w, cx));
@@ -206,7 +208,8 @@ impl GitCrab {
         cx.notify();
     }
 
-    /// A section header: chevron, section icon, uppercase label and a right-aligned count.
+    /// A section header, with a chevron, section icon, uppercase label and a right-aligned
+    /// count.
     fn sidebar_header(
         &self,
         id: impl Into<ElementId>,
@@ -305,8 +308,8 @@ impl GitCrab {
         div().h(scaled(ROW_HEIGHT)).into_any_element()
     }
 
-    /// Resizable: a collapsed section rides along under the
-    /// open one above it, and the last open section takes what is left.
+    /// Resizable. A collapsed section rides along under the open one above it,
+    /// and the last open section takes what is left.
     fn sidebar_sections(&self, sections: Vec<SidebarSection>, cx: &mut Context<Self>) -> Div {
         let stack = div().flex_1().min_h_0().flex().flex_col();
         let Some(first_open) = sections.iter().position(|s| !s.collapsed) else {
@@ -368,7 +371,7 @@ impl GitCrab {
 
     /// Folder rows and leaf rows for one reference kind, indented per depth.
     ///
-    /// `labels` are slash-separated names; every segment but the last becomes
+    /// `labels` are slash-separated names. Every segment but the last becomes
     /// a folder row. Only rows in view are built, so a section of tens of
     /// thousands of references costs what a screenful does.
     #[allow(clippy::too_many_arguments)]

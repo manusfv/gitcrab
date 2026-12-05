@@ -1,11 +1,12 @@
-use super::*;
+//! Network commands, which are fetch, pull and push.
+//!
+//! They run under a cancellable `ReadScope::network` with no time budget, so a
+//! slow remote or a credential helper's sign-in window never hits the read
+//! deadline. `GIT_TERMINAL_PROMPT=0` (set for every command) keeps Git from
+//! waiting on a hidden terminal, while credential helpers and SSH agents still
+//! work.
 
-// Network commands: fetch, pull and push.
-//
-// They run under a cancellable `ReadScope::network` with no time budget, so a
-// slow remote or a credential helper's sign-in window never hits the read
-// deadline. `GIT_TERMINAL_PROMPT=0` (set for every command) keeps Git from
-// waiting on a hidden terminal; credential helpers and SSH agents still work.
+use super::*;
 
 impl Git {
     /// Reads remotes, the upstream of `identity`'s branch and the last fetch
@@ -86,7 +87,8 @@ impl Git {
                 .trim(),
             ),
         };
-        // A fetch that failed leaves FETCH_HEAD empty; it fetched nothing.
+        // A fetch that failed leaves FETCH_HEAD empty, because it fetched
+        // nothing.
         let last_fetch = std::fs::metadata(fetch_head)
             .ok()
             .filter(|metadata| metadata.len() > 0)
@@ -112,7 +114,8 @@ impl Git {
         Ok(branch.to_owned())
     }
 
-    /// Resolves what Pull would integrate: the checked-out branch's upstream.
+    /// Resolves what Pull would integrate, which is the checked-out branch's
+    /// upstream.
     ///
     /// # Errors
     ///
@@ -148,14 +151,14 @@ impl Git {
         })
     }
 
-    /// Resolves where Push would send the checked-out branch: its upstream,
-    /// or the same-named branch on the only remote (or `origin`), set as the
-    /// new upstream.
+    /// Resolves where Push would send the checked-out branch. That is its
+    /// upstream, or else the same-named branch on the only remote (or
+    /// `origin`), set as the new upstream.
     ///
     /// # Errors
     ///
-    /// Returns a reason when HEAD is detached or unborn, there is no remote,
-    /// or the branch has no upstream and the remote is ambiguous.
+    /// Returns a reason when HEAD is detached or unborn, there is no remote, or
+    /// the branch has no upstream and the remote is ambiguous.
     pub fn push_target(&self, identity: &WriteIdentity) -> GitResult<NetworkTarget> {
         let branch = Self::checked_out_for_network(identity, "push")?;
         let push_remote_key = format!("branch.{branch}.pushRemote");
@@ -173,7 +176,7 @@ impl Git {
             )
         });
         let state = state?;
-        // Git's own order: the branch's push remote, then the default one.
+        // Git's own order is the branch's push remote, then the default one.
         let push_remote = push_remote??.or(default_push_remote??);
         let push_default = push_default??
             .unwrap_or_else(|| "simple".into())
@@ -199,7 +202,7 @@ impl Git {
             }
             let remote = push_remote.as_deref().unwrap_or(&upstream.remote);
             if remote != upstream.remote {
-                // A triangular workflow: pull from the upstream, push to
+                // A triangular workflow pulls from the upstream and pushes to
                 // another remote. Git pushes to the same name there.
                 if follows_upstream {
                     return Err(format!(
@@ -327,7 +330,7 @@ impl Git {
                 "refs/tags",
             ])?
             .lines()
-            // A remote's HEAD names its default branch; it is not news.
+            // A remote's HEAD names its default branch, which is not news.
             .filter(|line| !line.ends_with("/HEAD"))
             .map(str::to_owned)
             .collect())
@@ -1227,7 +1230,6 @@ pub(crate) mod network_tests {
             error.message
         );
         let after = git.stash_entries().unwrap();
-        // Nothing was lost: both originals and the concurrent entry remain.
         assert_eq!(after.len(), 3, "{after:?}");
         assert!(after.iter().any(|entry| *entry == before[0]));
         assert_eq!(after.iter().filter(|(id, _)| *id == reviewed).count(), 2);

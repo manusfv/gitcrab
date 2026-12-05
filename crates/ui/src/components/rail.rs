@@ -1,3 +1,5 @@
+//! Drag-to-reorder for tab strips and column headers.
+
 use gpui::{prelude::*, *};
 use std::time::{Duration, Instant};
 

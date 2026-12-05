@@ -130,7 +130,7 @@ where
     )
 }
 
-/// Gives a scrollbar GitCrab's slim look: a rounded thumb with no gutter that
+/// Gives a scrollbar GitCrab's slim look, a rounded thumb with no gutter that
 /// thickens under the pointer. Every scrollbar goes through this so they match.
 pub fn slim_scrollbar(
     bar: gpui::component::scroll::Scrollbar,
@@ -185,7 +185,7 @@ pub fn overflows_vertically<H: gpui::component::scroll::ScrollbarHandle>(handle:
 }
 
 /// Reserves [`SCROLLBAR_GUTTER`] only while a region overflows, like a classic
-/// browser scrollbar: a list that fits keeps its full width.
+/// browser scrollbar. A list that fits keeps its full width.
 ///
 /// `was` is what this frame laid out with. Overflow is only known after layout,
 /// so when it turns out different the window repaints once to settle. Narrowing

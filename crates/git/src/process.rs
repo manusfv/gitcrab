@@ -10,7 +10,7 @@ use std::{
 };
 
 /// Per-process timings for latency measurements. Only built with the
-/// `git-trace` feature; production builds record nothing.
+/// `git-trace` feature, so production builds record nothing.
 #[cfg(feature = "git-trace")]
 pub mod trace {
     use std::{
@@ -89,7 +89,7 @@ const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(5);
 
 /// Cancellation flag and deadline shared by the subprocesses in one read request.
 ///
-/// A network scope has no deadline: fetch, pull and push wait on remotes and
+/// A network scope has no deadline. Fetch, pull and push wait on remotes and
 /// credential helpers for as long as the user lets them, and stop only when
 /// cancelled.
 #[derive(Clone, Debug)]
@@ -112,7 +112,8 @@ impl ReadScope {
         }
     }
 
-    /// Supervises a network command: no time budget, stopped only by `cancelled`.
+    /// Supervises a network command with no time budget, stopped only by
+    /// `cancelled`.
     pub(crate) fn network(cancelled: Arc<AtomicBool>) -> Self {
         Self {
             cancelled,

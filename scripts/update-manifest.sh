@@ -6,7 +6,7 @@
 # manifest never sends one platform to an update that does not exist.
 #
 # Usage: scripts/update-manifest.sh <tag> <notes-file> <dist-dir>
-# PUB_DATE (RFC 3339) defaults to now; GITHUB_REPOSITORY to manusfv/gitcrab.
+# PUB_DATE (RFC 3339) defaults to now, and GITHUB_REPOSITORY to manusfv/gitcrab.
 set -euo pipefail
 
 if (( $# != 3 )); then
