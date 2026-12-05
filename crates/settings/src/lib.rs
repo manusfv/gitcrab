@@ -1,10 +1,9 @@
 //! Settings files behind [`gitcrab_core::preferences::SettingsStore`].
 //!
 //! [`FileStore`] keeps `preferences.json`, `session.json`, `trust.json` and
-//! `trusted-folders.json` in
-//! the platform configuration directory, or next to the file named by
-//! `GITCRAB_SETTINGS`. One background thread applies writes in order; the
-//! rules for what to write come from `gitcrab-core`.
+//! `trusted-folders.json` in the platform configuration directory, or next to
+//! the file named by `GITCRAB_SETTINGS`. One background thread applies writes
+//! in order. The rules for what to write come from `gitcrab-core`.
 use gitcrab_core::{
     platform::RepositoryLocation,
     preferences::{self, PersistenceResult, Preferences, SettingsStore},

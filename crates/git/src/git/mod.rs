@@ -160,7 +160,7 @@ impl Git {
     }
 
     /// Builds a Git command for a read-only query, which may skip Git for
-    /// Windows' launcher; see [`crate::platform::git_read_executable`].
+    /// Windows' launcher. See [`crate::platform::git_read_executable`].
     fn read_command(&self, args: &[&str]) -> GitResult<Command> {
         let git = crate::platform::git_read_executable()?;
         let mut cmd = Command::new(&git.executable);
@@ -308,7 +308,7 @@ impl Git {
         self.output(&["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
     }
 
-    /// Interprets [`Self::head_commit_output`]; `symbolic` tells an unborn
+    /// Interprets [`Self::head_commit_output`]. `symbolic` tells an unborn
     /// branch apart from a broken HEAD.
     fn head_id_from(&self, output: std::process::Output, symbolic: &str) -> GitResult<String> {
         match output.status.code() {

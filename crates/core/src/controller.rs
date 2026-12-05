@@ -110,8 +110,8 @@ pub struct Controller {
     refresh_after_write: bool,
     /// The write in flight changes only the index or worktree.
     index_only_write: bool,
-    /// The write in flight is a commit: it moves the branch but leaves the
-    /// index and working tree, so index writes can wait behind it.
+    /// The write in flight is a commit. It moves the branch but leaves the
+    /// index and working tree alone, so index writes can wait behind it.
     running_commit: bool,
     /// The write's reply installed a current patch, so the refresh that
     /// follows it does not reload the diff or hold back its actions.
@@ -149,7 +149,8 @@ pub struct Controller {
     pub queue_ms: f64,
     reopen: Option<ReopenDiff>,
     selection_generation: u64,
-    // Some(true) requires a full refresh because Git metadata changed.
+    /// A watcher refresh deferred until the tab is idle. `Some(true)` when Git
+    /// metadata changed, so it must be a full refresh.
     pending_watcher_refresh: Option<bool>,
     drafts: std::collections::HashMap<std::path::PathBuf, String>,
     /// Git's prepared message for the operation in progress, once it has
@@ -161,7 +162,8 @@ pub struct Controller {
     resolving: Option<String>,
     /// A commit or reference the user activated outside loaded history.
     reveal: Option<Reveal>,
-    /// Set when a [`Reveal`] selected its commit, so the view can scroll to it.
+    /// Set when [`Self::seek_commit`] or [`Self::seek_ref`] selected its
+    /// target after paging, so the view can scroll to it.
     pub revealed: bool,
 }
 
@@ -186,7 +188,8 @@ pub enum Seek {
 pub const HISTORY_PAGE: usize = 500;
 /// Most commits a history snapshot ever holds.
 pub const HISTORY_MAX: usize = 100_000;
-/// History depth at which automatic paging for a [`Reveal`] stops.
+/// History depth at which [`Controller::seek_commit`] and
+/// [`Controller::seek_ref`] stop paging.
 pub const REVEAL_LIMIT: usize = 20_000;
 impl Default for Controller {
     fn default() -> Self {
@@ -523,13 +526,14 @@ impl Controller {
             .as_ref()
             .is_some_and(|(k, n)| *k == kind && n == name)
     }
-    /// Selects a repository-relative path and requests its patch in the current context.
+    /// Selects a repository-relative path and requests its patch in the current
+    /// context.
     ///
     /// For working changes, `staged` chooses the index comparison when `true`
     /// and the working-tree comparison otherwise.
     ///
-    /// Reloading the comparison already on screen keeps its patch visible
-    /// until the replacement arrives; see [`Self::patch_ready`].
+    /// Reloading the comparison already on screen keeps its patch visible until
+    /// the replacement arrives. See [`Self::patch_ready`].
     pub fn diff(&mut self, path: String, staged: bool) -> Option<(Lane, Request)> {
         self.selection_generation += 1;
         self.invalidate(Lane::Diff);
@@ -755,7 +759,7 @@ impl Controller {
             }
             return None;
         }
-        // Writes waiting for a refresh keep their order: a whole-file write
+        // Writes waiting for a refresh keep their order. A whole-file write
         // clicked meanwhile joins them instead of running first.
         if !self.queued.is_empty()
             && matches!(
@@ -843,9 +847,10 @@ impl Controller {
         }
     }
 
-    /// Whether `action` may wait for the write in flight: an index write,
-    /// behind another index write, that either names its file or addresses
-    /// a patch no waiting write changes. Commits and operations still block.
+    /// Whether `action` may wait for the write in flight. Only an index write
+    /// behind another index write may wait, and only if it names its file or
+    /// addresses a patch that no waiting write changes. Commits and operations
+    /// still block.
     fn queueable(&self, action: &Action) -> bool {
         if !self.index_only_write && !self.running_commit {
             return false;
@@ -865,8 +870,8 @@ impl Controller {
     }
 
     /// A write is running that the rest of the window must wait for. Index
-    /// writes and commits do not count: clicks during them queue or wait on
-    /// their own. Operations that move HEAD or rewrite files still do.
+    /// writes and commits do not count, because clicks during them queue or
+    /// wait on their own. Operations that move HEAD or rewrite files still do.
     pub fn blocking_write(&self) -> bool {
         self.busy && !self.index_only_write && !self.running_commit
     }
@@ -881,9 +886,9 @@ impl Controller {
         self.queued.len()
     }
 
-    /// Takes the next waiting write, brought up to date with the status:
-    /// a whole-file write reviews the file's entry as it now is, and is
-    /// dropped when the file has nothing left on that side.
+    /// Takes the next waiting write and brings it up to date with the status. A
+    /// whole-file write reviews the file's entry as it is now, and is dropped
+    /// when the file has nothing left on that side.
     fn next_queued(&mut self) -> Option<Action> {
         while let Some(action) = self.queued.pop_front() {
             let Action::StageFile { reviewed, unstage } = action else {
@@ -907,9 +912,9 @@ impl Controller {
         None
     }
 
-    /// Moves the files a whole-file write stages or unstages to their
-    /// predicted place at once. The status Git reports afterwards replaces
-    /// the prediction; a failure puts the reported status back.
+    /// Moves the files a whole-file write stages or unstages to their predicted
+    /// place at once. The status Git reports afterwards replaces the
+    /// prediction, and a failure puts the reported status back.
     fn predict(&mut self, action: &Action) {
         let (only, unstage) = match action {
             Action::StageFile { reviewed, unstage } => (Some(reviewed.path.as_str()), *unstage),
@@ -940,7 +945,8 @@ impl Controller {
             })
             .collect();
         if !moved.is_empty() {
-            // Predictions stack; the status Git last reported is kept once.
+            // Predictions stack, so the status Git last reported is kept only
+            // once.
             let reported = std::mem::replace(&mut snapshot.status, predicted);
             self.predicted_from.get_or_insert(reported);
             for path in moved {
@@ -951,8 +957,8 @@ impl Controller {
         }
     }
 
-    /// Empties the Staged list at once for a commit: its files leave it, and
-    /// any working-tree changes they also have stay in Unstaged.
+    /// Empties the Staged list at once for a commit. Its files leave the list,
+    /// and any working-tree changes they also have stay in Unstaged.
     fn predict_commit(&mut self) {
         let Some(snapshot) = self.snapshot.as_mut() else {
             return;
@@ -980,7 +986,7 @@ impl Controller {
         self.queued = queued;
     }
 
-    /// Ends a prediction: puts the reported status back if `restore`.
+    /// Ends a prediction, putting the reported status back if `restore` is set.
     fn settle_prediction(&mut self, restore: bool) {
         self.pending_paths.clear();
         if let Some(reported) = self.predicted_from.take() {
@@ -1117,7 +1123,7 @@ impl Controller {
                                 jobs.push(job);
                             }
                         } else {
-                            // Nothing is left on this side; the view offers
+                            // Nothing is left on this side, so the view offers
                             // the next step instead of a stale patch.
                             self.patch = None;
                         }
@@ -1274,16 +1280,16 @@ impl Controller {
             if self.patch_untouched && current && !failed {
                 self.keep_patch_on_refresh = true;
             }
-            // The reply carried the new working changes; a refresh would
+            // The reply carried the new working changes, so a refresh would
             // only read them again. A retired refresh still runs in full.
             let status_fresh = std::mem::take(&mut self.worktree_fresh);
             let fresh = status_fresh && index_only && !replaced && self.requested_limit.is_none();
             // A failed write leaves the writes waiting behind it unasked for.
             // After a commit they wait for its refresh, so each reviews its
-            // file as the commit left it. A whole-file write waits for the
-            // refresh too when this write did not return the working changes,
-            // as after a hunk write: the status loaded before it no longer
-            // matches the file, and the write would be refused.
+            // file as the commit left it. A whole-file write also waits for the
+            // refresh when this write did not return the working changes, as
+            // after a hunk write. The status loaded before it no longer matches
+            // the file, and the write would be refused.
             let next = if !current || failed {
                 self.queued.clear();
                 None
@@ -1330,8 +1336,8 @@ impl Controller {
             }
             if !self.busy {
                 self.patch_untouched = false;
-                // The write cancelled a commit's details read in flight;
-                // without a refresh to follow, read them again here.
+                // The write cancelled a commit's details read in flight.
+                // Without a refresh to follow, read them again here.
                 if let Some(id) = self.selected.clone().filter(|id| {
                     fresh && self.details_loaded.as_ref() != Some(id) && !self.details_loading()
                 }) {
@@ -1966,7 +1972,6 @@ mod tests {
                 unstage: false,
             })
             .unwrap();
-        // The old patch stays visible but its actions are unavailable.
         assert!(c.patch.is_some() && !c.patch_ready());
         let done = Ok(Reply::Done {
             message: "ok".into(),
@@ -2031,7 +2036,6 @@ mod tests {
             diff: Some(Box::new(shown(write.sequence, 1))),
         });
         let refresh = c.complete(Lane::Mutation, reply(&write, done));
-        // The refresh still runs, but the new patch is usable at once.
         assert!(matches!(refresh[..], [(Lane::Snapshot, _)]));
         assert!(c.patch_ready());
         assert_eq!(c.patch.as_ref().unwrap().token, write.sequence);
@@ -2196,7 +2200,8 @@ mod tests {
                 }),
             ),
         );
-        // No refresh and no diff reload: the side is empty, so the review is done.
+        // No refresh and no diff reload, because the side is empty and the review
+        // is done.
         assert!(jobs.is_empty() && !c.loading() && !c.busy);
         let snapshot = c.snapshot.as_ref().unwrap();
         assert!(snapshot.status[0].on_side(true) && !snapshot.status[0].on_side(false));
@@ -2204,7 +2209,8 @@ mod tests {
         assert!(c.completed_review().is_some());
         assert!(c.worktree_read_at.is_some());
 
-        // If HEAD moved meanwhile, history may have too: refresh as before.
+        // If HEAD moved meanwhile, history may have moved too, so refresh as
+        // before.
         let (_, write) = c
             .mutate(Action::StageFile {
                 reviewed: change("b", 'M', ' '),
@@ -2223,7 +2229,6 @@ mod tests {
             ),
         );
         assert!(matches!(jobs[..], [(Lane::Snapshot, _)]));
-        // The predicted move stays on screen until that refresh lands.
         assert_eq!(
             c.snapshot.as_ref().unwrap().status[0],
             change("b", ' ', 'M')
@@ -2291,7 +2296,7 @@ mod tests {
         assert!(!c.blocking_write());
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("a", 'M', ' '), change("b", 'M', ' ')]);
-        // The first write lands: the second starts at once, with b's entry
+        // When the first write lands, the second starts at once with b's entry
         // as Git reported it, and b still shows as moving.
         let jobs = c.complete(
             Lane::Mutation,
@@ -2362,8 +2367,8 @@ mod tests {
             ..Default::default()
         };
         let write = hunk_write_with_file_stage_queued(&mut c);
-        // The hunk write returns only b's diff, so b's status as loaded
-        // (" M") is out of date: the stage waits for the refresh.
+        // The hunk write returns only b's diff, so b's status as loaded (" M")
+        // is out of date and the stage waits for the refresh.
         let jobs = c.complete(
             Lane::Mutation,
             reply(
@@ -2399,7 +2404,6 @@ mod tests {
                 }),
             ),
         );
-        // b now stages with the entry Git reports after the hunk write.
         let [(Lane::Mutation, next)] = &jobs[..] else {
             panic!("expected the queued write to start, got {jobs:?}");
         };
@@ -2456,7 +2460,6 @@ mod tests {
             panic!("expected the held open to start, got {jobs:?}");
         };
         assert!(matches!(open.action, Action::Open { .. }));
-        // The other repository's b is not staged when it loads.
         let jobs = c.complete(
             Lane::Snapshot,
             reply(
@@ -2491,7 +2494,6 @@ mod tests {
             refresh: true,
         });
         let jobs = c.complete(Lane::Mutation, reply(&first, failure));
-        // Only the refresh after the failure follows; the status comes back.
         assert!(matches!(jobs[..], [(Lane::Snapshot, _)]));
         assert_eq!(c.queued_writes(), 0);
         assert_eq!(c.snapshot.as_ref().unwrap().status, original);
@@ -2528,7 +2530,6 @@ mod tests {
                 unstage: false,
             })
             .unwrap();
-        // b's diff cannot change, so it stays usable while a is written.
         assert!(c.patch_ready() && !c.write_touches_patch());
         // A hunk click on it waits for that write instead of being dropped.
         assert!(c
@@ -2546,7 +2547,6 @@ mod tests {
                 fresh_state(vec![change("a", 'M', ' '), change("b", ' ', 'M')]),
             ),
         );
-        // The hunk write starts with the same token; nothing reloads the diff.
         assert!(matches!(
             &jobs[..],
             [(Lane::Mutation, Request { action: Action::Hunk { token, .. }, .. })] if *token == read.sequence
@@ -2570,7 +2570,6 @@ mod tests {
             reviewed: None,
         };
         let (_, write) = c.mutate(commit()).unwrap();
-        // Staged files leave the list at once; working-tree edits stay.
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("b", ' ', 'M'), change("c", ' ', 'M')]);
         assert!(c.busy && !c.blocking_write());
@@ -2580,7 +2579,6 @@ mod tests {
             refresh: true,
         });
         c.complete(Lane::Mutation, reply(&write, failure));
-        // The commit failed: the staged files come back.
         assert_eq!(c.snapshot.as_ref().unwrap().status, before);
     }
     #[test]
@@ -2594,7 +2592,6 @@ mod tests {
             ..Default::default()
         };
         let (_, write) = c.mutate(Action::StageAll { unstage: false }).unwrap();
-        // Both files show as staged before Git answers.
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("a", 'M', ' '), change("b", 'A', ' ')]);
         assert_eq!(c.pending_paths, ["a", "b"]);
@@ -2604,7 +2601,6 @@ mod tests {
             refresh: true,
         });
         c.complete(Lane::Mutation, reply(&write, failure));
-        // The write failed: the status Git last reported comes back.
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("a", ' ', 'M'), change("b", '?', '?')]);
         assert!(c.pending_paths.is_empty());
@@ -2792,7 +2788,6 @@ mod tests {
         );
         assert!(c.is_previewing(ReferenceKind::LocalBranch, "feature"));
 
-        // Selecting the same commit in the graph is not a branch preview.
         c.select(Some("tip".into()));
         assert!(!c.is_previewing(ReferenceKind::LocalBranch, "feature"));
     }

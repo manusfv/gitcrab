@@ -12,8 +12,8 @@ name = "gitcrab_git"
 # Records every Git process with its timing. Diagnostic builds only.
 git-trace = []
 
-# Headless latency benchmark of the controller and Git worker:
-# cargo run --release -p gitcrab-git --features git-trace --example latency -- --help
+# Headless latency benchmark of the controller and Git worker. Run it with
+#   cargo run --release -p gitcrab-git --features git-trace --example latency -- --help
 [[example]]
 name = "latency"
 required-features = ["git-trace"]

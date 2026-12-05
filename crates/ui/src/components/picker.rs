@@ -21,7 +21,7 @@ use std::rc::Rc;
 
 /// Height of the scrolling list before it scrolls.
 const LIST_MAX_HEIGHT: f32 = 320.;
-/// Row heights: one line, and a label with a detail line under it.
+/// Row heights for one line, and for a label with a detail line under it.
 const ROW_HEIGHT: f32 = 28.;
 const DETAIL_ROW_HEIGHT: f32 = 44.;
 /// How far the scrollbar reaches into the popup's own padding, so it does not
@@ -140,9 +140,9 @@ enum Kind {
     Other,
 }
 
-/// The rows on screen, and the ones the keyboard can land on as
-/// `(item, position on screen)`. `matched` lists the items a search kept, best
-/// first; with it only those items show and headings and rules are dropped.
+/// The rows on screen, and the ones the keyboard can land on as `(item,
+/// position on screen)`. `matched` lists the items a search kept, best first.
+/// With it, only those items show and headings and rules are dropped.
 fn plan(kinds: &[Kind], matched: Option<Vec<usize>>) -> (Vec<Shown>, Vec<(usize, usize)>) {
     let disabled: Vec<bool> = kinds
         .iter()
@@ -185,8 +185,8 @@ fn step_index(current: usize, delta: isize, len: usize) -> usize {
     (current as isize + delta).clamp(0, last) as usize
 }
 
-/// The labels containing `query`, best first: those starting with it, then the
-/// rest, each in their given order. Case is ignored.
+/// The labels containing `query`, best first. Those starting with it come
+/// first, then the rest, each in their given order. Case is ignored.
 fn rank(labels: &[&str], query: &str) -> Vec<usize> {
     let query = query.trim().to_lowercase();
     let (mut prefix, mut inner) = (vec![], vec![]);
@@ -271,8 +271,8 @@ impl<T: Selectable + IntoElement + 'static> Picker<T> {
         self
     }
 
-    /// Builds the popover. Call it every render: keyboard and search state
-    /// live in the window, keyed by `id`.
+    /// Builds the popover. Call it every render, because keyboard and search
+    /// state live in the window, keyed by `id`.
     pub fn build(self, window: &mut Window, cx: &mut App) -> Popover {
         let Self {
             id,
@@ -441,7 +441,8 @@ impl<T: Selectable + IntoElement + 'static> Picker<T> {
                         let it = item(i);
                         let choose = choose.clone();
                         let two_lines = it.detail.is_some();
-                        // The search field keeps focus; arrow keys move the highlight.
+                        // The search field keeps focus while arrow keys move the
+                        // highlight.
                         ListRow::new((SharedString::from(format!("{id}-row")), child))
                             .height(if two_lines {
                                 DETAIL_ROW_HEIGHT
@@ -612,7 +613,7 @@ fn muted(text: SharedString) -> Div {
 
 #[cfg(test)]
 mod tests {
-    // Not `super::*`: that would bring gpui's `test` macro in over `#[test]`.
+    // Not `super::*`, which would bring gpui's `test` macro in over `#[test]`.
     use super::{plan, rank, step_index, Kind, Shown};
 
     const ITEM: Kind = Kind::Item { disabled: false };

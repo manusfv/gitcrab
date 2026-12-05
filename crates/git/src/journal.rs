@@ -1021,7 +1021,6 @@ mod tests {
             "Undid commit “second”."
         );
         assert_eq!(head(git), ("refs/heads/main".into(), parent.clone()));
-        // The commit's changes stay staged; the working tree is untouched.
         assert_eq!(
             git.run(&["diff", "--cached", "--name-only"]).unwrap(),
             "tracked.txt\n"
@@ -1034,7 +1033,7 @@ mod tests {
         assert_eq!(head(git), ("refs/heads/main".into(), sha.clone()));
         assert!(!git.has_tracked_changes().unwrap());
 
-        // Undo again, then record a new action: Redo is gone.
+        // Undo again, then record a new action, which clears Redo.
         step(&mut journal, git, Direction::Undo).unwrap();
         let identity = git.write_identity().unwrap();
         let other = git.commit_reviewed("other", &identity).unwrap();
@@ -1071,7 +1070,7 @@ mod tests {
         let sha = git.commit_reviewed("second", &identity).unwrap();
         journal.record_commit(&identity, &sha, "second");
         assert_eq!(state(&journal, git, Direction::Undo), StepState::Ready);
-        // Another client moves the branch: Undo is disabled with the reason.
+        // Another client moves the branch, so Undo is disabled with the reason.
         let other = Git::open(&git.path).unwrap();
         other
             .write(&["commit", "--allow-empty", "-m", "external"])
@@ -1148,7 +1147,8 @@ mod tests {
         assert_eq!(head(git), ("refs/heads/feature".into(), start.clone()));
         assert_eq!(read(&fixture, "tracked.txt"), "base\n");
 
-        // The branch to return to moved: Undo is disabled, not redirected.
+        // The branch to return to moved, so Undo is disabled rather than
+        // redirected.
         git.write(&["branch", "-f", "main", &start]).unwrap();
         assert_eq!(
             state(&journal, git, Direction::Undo),
@@ -1177,7 +1177,7 @@ mod tests {
         );
         step(&mut journal, git, Direction::Undo).unwrap();
         assert_eq!(git.ref_commit("refs/heads/topic").unwrap(), None);
-        // Another client recreates it: Redo is disabled.
+        // Another client recreates it, so Redo is disabled.
         git.write(&["branch", "topic"]).unwrap();
         assert_eq!(
             state(&journal, git, Direction::Redo),
@@ -1226,7 +1226,6 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert!(entries[0].1.ends_with("wip"), "{entries:?}");
         assert!(!git.has_tracked_changes().unwrap());
-        // The redone entry tracks the new stash object.
         let Change::Stash { stash, .. } = &journal.top(Direction::Undo).unwrap().change else {
             panic!("stash entry expected");
         };
@@ -1423,7 +1422,6 @@ mod tests {
         assert!(!git.path.join("pulled.txt").exists());
         step(&mut journal, git, Direction::Redo).unwrap();
         assert_eq!(head(git).1, after);
-        // An unchanged branch records nothing.
         journal.record_branch_move(
             "pull",
             "pull".into(),

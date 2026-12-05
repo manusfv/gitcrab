@@ -1,7 +1,7 @@
 //! Preferences shared by every window, saved through the installed
 //! [`SettingsStore`].
 //!
-//! The rules live in [`gitcrab_core::preferences`]; this module keeps the
+//! The rules live in [`gitcrab_core::preferences`]. This module keeps the
 //! in-memory copy in a gpui global and applies the font size to the theme.
 pub use gitcrab_core::preferences::{PersistenceResult, Preferences, WindowSize};
 use gitcrab_core::{
@@ -110,7 +110,7 @@ pub fn trusts_repository(location: &RepositoryLocation, cx: &App) -> bool {
         || rules::is_trusted_sibling(&trusted, location, registered_worktree(location).as_deref())
 }
 
-/// The folder a linked worktree's metadata says it belongs to: its `gitdir`
+/// The folder a linked worktree's metadata says it belongs to. Its `gitdir`
 /// file names that folder's `.git` file.
 fn registered_worktree(location: &RepositoryLocation) -> Option<std::path::PathBuf> {
     let pointer = std::fs::read_to_string(location.git_dir.join("gitdir")).ok()?;

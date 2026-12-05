@@ -1,6 +1,6 @@
 //! GPUI views and components for GitCrab.
 //!
-//! Domain logic lives in [`gitcrab_core`]; this crate renders its state and
+//! Domain logic lives in [`gitcrab_core`]. This crate renders its state and
 //! turns user input into core requests.
 
 pub mod assets;

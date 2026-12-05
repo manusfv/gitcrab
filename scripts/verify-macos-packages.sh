@@ -18,7 +18,7 @@ done
 app=$1
 dmg=$2
 
-# Tool output goes to stderr; stdout carries only the status.
+# Tool output goes to stderr, and stdout carries only the status.
 exec 3>&1 1>&2
 fail() { echo "error: $*"; exit 1; }
 

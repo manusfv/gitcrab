@@ -1,3 +1,5 @@
+//! Opening a repository in a tab, with discovery, trust and the file watcher.
+
 use super::*;
 use gitcrab_core::platform::RepositoryLocation;
 use gitcrab_core::presentation::display_location;

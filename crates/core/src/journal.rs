@@ -1,23 +1,23 @@
 //! Session undo and redo for GitCrab's own writes.
 //!
-//! Each repository tab's worker keeps a `Journal`: an undo stack and a redo
+//! Each repository tab's worker keeps a `Journal`, an undo stack and a redo
 //! stack of [`Entry`] values recorded after a successful GitCrab write. The
-//! journal lives in memory and is cleared when the tab opens a repository.
-//! A newly recorded action clears the redo stack.
+//! journal lives in memory and is cleared when the tab opens a repository. A
+//! newly recorded action clears the redo stack.
 //!
-//! Undo and Redo act only on the top entry of their stack. Before offering a
-//! step, before the review dialog shows it, and again immediately before
-//! running it, the journal checks that the repository is still exactly as the
-//! entry left it ([`Blocker`] names what changed). A step never guesses: when a
-//! precondition fails it is disabled with that reason.
+//! Undo and Redo act only on the top entry of their stack. The journal checks
+//! that the repository is still exactly as the entry left it before offering a
+//! step, before the review dialog shows it, and again right before running it.
+//! [`Blocker`] names what changed. A step never guesses. When a precondition
+//! fails it is disabled with that reason.
 //!
-//! Recording a write that moved HEAD or a branch, such as a future Pull, uses
-//! `Journal::record_head_move` (in `gitcrab-git`) with the destination identity reviewed before
-//! the write.
+//! A write that moved HEAD or a branch, such as a pull, is recorded with
+//! `Journal::record_head_move` (in `gitcrab-git`), using the destination
+//! identity reviewed before the write.
 use crate::service::Operation;
 use serde::{Deserialize, Serialize};
 
-/// Most entries kept on the undo stack; the oldest are forgotten first.
+/// Most entries kept on the undo stack. The oldest are forgotten first.
 pub const MAX_ENTRIES: usize = 100;
 
 /// Explains a disabled Undo with an empty stack.
@@ -122,7 +122,7 @@ pub struct Entry {
     pub change: Change,
 }
 
-/// The step a review captured: its direction and the exact top entry.
+/// The step a review captured, with its direction and the exact top entry.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Step {
     pub direction: Direction,
@@ -244,7 +244,15 @@ pub fn short(id: &str) -> &str {
     &id[..id.len().min(8)]
 }
 
-/// `main`, or `detached HEAD at 1234abcd`.
+/// Where HEAD was, for review text. That is the branch a full `head_ref` names,
+/// or the detached commit `id` when `head_ref` is empty.
+///
+/// ```
+/// use gitcrab_core::journal::place;
+///
+/// assert_eq!(place("refs/heads/main", "1234abcd5678"), "main");
+/// assert_eq!(place("", "1234abcd5678"), "detached HEAD at 1234abcd");
+/// ```
 pub fn place(head_ref: &str, id: &str) -> String {
     match head_ref.strip_prefix("refs/heads/") {
         Some(branch) => branch.to_owned(),
@@ -253,6 +261,7 @@ pub fn place(head_ref: &str, id: &str) -> String {
     }
 }
 
+/// The first line of `text`, trimmed, in curly quotes.
 pub fn quoted(text: &str) -> String {
     format!("“{}”", text.lines().next().unwrap_or_default().trim())
 }

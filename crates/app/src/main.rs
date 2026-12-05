@@ -1,3 +1,6 @@
+//! GitCrab's entry point. It installs the Git backend, settings store and
+//! updater, binds the keys and opens the main window.
+
 #![cfg_attr(
     all(target_os = "windows", not(debug_assertions)),
     windows_subsystem = "windows"
@@ -84,8 +87,8 @@ fn main() {
                 Some(view::KEY_CONTEXT),
             ),
             KeyBinding::new(primary!("a"), view::SelectAll, Some(view::KEY_CONTEXT)),
-            // Text fields bind their own editing undo with higher precedence;
-            // the view also ignores these while a text field has focus.
+            // Text fields bind their own editing undo with higher precedence,
+            // and the view also ignores these while a text field has focus.
             KeyBinding::new(primary!("z"), view::UndoLast, Some(view::KEY_CONTEXT)),
             KeyBinding::new(primary!("shift-z"), view::RedoLast, Some(view::KEY_CONTEXT)),
             KeyBinding::new("ctrl-y", view::RedoLast, Some(view::KEY_CONTEXT)),

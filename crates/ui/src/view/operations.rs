@@ -73,8 +73,8 @@ pub(super) struct BranchPrompt {
 }
 
 impl GitCrab {
-    /// Runs an operation immediately: the worker reviews the target against
-    /// the loaded snapshot's HEAD and index, then the write starts.
+    /// Runs an operation immediately. The worker reviews the target against the
+    /// loaded snapshot's HEAD and index, then the write starts.
     pub(super) fn run_operation(
         &mut self,
         op: Operation,
@@ -97,7 +97,7 @@ impl GitCrab {
             return false;
         };
         if self.state.busy && !self.state.blocking_write() && self.pending_run.is_none() {
-            // Staging is still being written: run once it lands, reviewed
+            // Staging is still being written, so run once it lands, reviewed
             // against the HEAD and index it leaves.
             self.after_writes = Some(AfterWrites::Operation {
                 op,
@@ -139,7 +139,7 @@ impl GitCrab {
             .map(str::to_owned);
         let label = op.label();
         if !op.is_network() && op.journal_direction().is_none() {
-            // Local operations resolve and run in one worker request; the
+            // Local operations resolve and run in one worker request. The
             // worker checks HEAD and the index against `destination` first.
             self.switch_after_branch = then_switch
                 .then(|| target.clone())
@@ -185,9 +185,9 @@ impl GitCrab {
         (network || started.elapsed() >= LOADER_DELAY).then_some(command)
     }
 
-    /// Status bar text while a snapshot read runs. Opening a repository says
-    /// so at once; a refresh of the repository on screen, such as one the
-    /// file watcher starts, stays silent until it outlasts [`LOADER_DELAY`].
+    /// Status bar text while a snapshot read runs. Opening a repository says so
+    /// at once. A refresh of the repository on screen, such as one the file
+    /// watcher starts, stays silent until it outlasts [`LOADER_DELAY`].
     pub(super) fn loading_label(&self) -> Option<&'static str> {
         if !self.state.loading() {
             return None;

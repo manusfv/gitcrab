@@ -1,6 +1,7 @@
-//! Filesystem identity of a local worktree, confirmed by the user before Git runs.
+//! Filesystem identity of a local worktree, confirmed by the user before Git
+//! runs.
 //!
-//! Finding a worktree on disk is the backend's job; see
+//! Finding a worktree on disk is the backend's job. See
 //! [`crate::service::GitBackend::discover`].
 use std::path::PathBuf;
 

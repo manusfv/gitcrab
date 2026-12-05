@@ -158,12 +158,12 @@ fn parse_header(line: &str) -> Result<(Range, Range, &str), String> {
 /// Side of a comparison that a partial patch leaves exactly as reviewed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Keep {
-    /// The before side matches the target; apply the patch forward.
-    /// Used to stage lines from the unstaged comparison.
+    /// The before side matches the target, so the patch applies forward. Used
+    /// to stage lines from the unstaged comparison.
     Before,
-    /// The after side matches the target; apply the patch in reverse.
-    /// Used to unstage lines from the staged comparison, or to discard
-    /// lines from the working file.
+    /// The after side matches the target, so the patch applies in reverse. Used
+    /// to unstage lines from the staged comparison, or to discard lines from
+    /// the working file.
     After,
 }
 
@@ -253,7 +253,7 @@ pub fn select_lines(patch: &str, rows: &[usize], keep: Keep) -> Result<Hunk, Str
                 position += 1;
                 continue;
             }
-            // A change block: removals, then additions, as Git writes them.
+            // A change block has removals, then additions, as Git writes them.
             let block_end = body[position..]
                 .iter()
                 .position(|line| line.0 == ' ')
@@ -324,7 +324,8 @@ pub fn select_lines(patch: &str, rows: &[usize], keep: Keep) -> Result<Hunk, Str
         }
         let old_count = kept.iter().filter(|(k, _, _)| *k != '+').count();
         let new_count = kept.iter().filter(|(k, _, _)| *k != '-').count();
-        // The kept side keeps its range; the other side starts at the same line.
+        // The kept side keeps its range, and the other side starts at the same
+        // line.
         let first_line =
             |(start, count): (usize, usize)| if count == 0 { start + 1 } else { start };
         let start = |count: usize, line: usize| if count == 0 { line - 1 } else { line };
@@ -397,7 +398,6 @@ mod tests {
         // Rows: 0 @@, 1 -a, 2 +b, 3 @@, 4 x, 5 -y, 6 \, 7 +y.
         let first = select_lines(patch, &[1, 2], Keep::Before).unwrap();
         assert_eq!(first.patch.matches("@@ ").count(), 1);
-        // The kept "y" without a newline stays last; the addition goes before it.
         let added_only = select_lines(patch, &[7], Keep::Before).unwrap();
         assert!(added_only
             .patch
@@ -410,7 +410,6 @@ mod tests {
         assert!(whole
             .patch
             .ends_with("@@ -9,2 +9,2 @@\n x\n-y\n\\ No newline at end of file\n+y\n"));
-        // Removing a new file's lines one at a time is refused.
         let added = "diff --git a/n b/n\nnew file mode 100644\n--- /dev/null\n+++ b/n\n@@ -0,0 +1,2 @@\n+a\n+b\n";
         assert!(select_lines(added, &[1], Keep::After).is_err());
         let staged = select_lines(added, &[2], Keep::Before).unwrap();
