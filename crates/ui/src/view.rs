@@ -600,6 +600,7 @@ pub struct GitCrab {
     error_heading: String,
     appearance_status: AppearanceStatus,
     history_scroll: UniformListScrollHandle,
+    toolbar_spinner: Entity<components::SpinnerView>,
     /// Width of the history table, measured when it paints.
     history_viewport: std::rc::Rc<std::cell::Cell<f32>>,
     graph_scroll: history::GraphScroll,
@@ -846,6 +847,7 @@ impl GitCrab {
             error_heading: String::new(),
             appearance_status: AppearanceStatus::Idle,
             history_scroll: UniformListScrollHandle::new(),
+            toolbar_spinner: cx.new(|_| components::SpinnerView::toolbar()),
             history_viewport: Default::default(),
             graph_scroll: history::GraphScroll::default(),
             graph_rails: history::ScrollRails::default(),
@@ -3042,6 +3044,9 @@ impl Render for GitCrab {
         // Undo, Redo, Pull, Push, Branch, Stash, Pop. Each stays visible and
         // is disabled with its reason when it cannot run.
         let loader = self.loader();
+        let mut spinner = loader
+            .flatten()
+            .map(|_| self.toolbar_spinner.clone().into_any_element());
         let action_buttons = Command::PRIMARY
             .into_iter()
             .enumerate()
@@ -3051,7 +3056,7 @@ impl Render for GitCrab {
                     command.label(),
                     command_glyph(command),
                     !command.availability(&commands).enabled(),
-                    loader == Some(Some(command)),
+                    spinner.take_if(|_| loader == Some(Some(command))),
                     labelled,
                     false,
                 )
