@@ -881,8 +881,11 @@ impl GitCrab {
                                                         }
                                                     });
                                                 }
+                                                let head_row = v.state.snapshot.as_ref().and_then(|s| {
+                                                    s.commits.iter().position(|c| c.id == s.head_id)
+                                                });
                                                 range
-                                                    .map(|i| v.history_row(i, w, cx))
+                                                    .map(|i| v.history_row(i, head_row, w, cx))
                                                     .collect::<Vec<_>>()
                                             })
                                             .unwrap_or_default()
@@ -997,7 +1000,15 @@ impl GitCrab {
             .as_ref()
             .is_some_and(|s| !s.status.is_empty())
     }
-    fn history_row(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    /// `head_row` is HEAD's commit row, found once per batch of rows rather
+    /// than once per row, as it can sit below thousands of newer commits.
+    fn history_row(
+        &self,
+        index: usize,
+        head_row: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let wip_rows = usize::from(self.has_wip_row());
         let height = self.commit_row_height();
         let graph_scrolled = self.graph_scroll.scrolled();
@@ -1292,14 +1303,30 @@ impl GitCrab {
         let selected = self.state.selected.as_ref() == Some(&c.id);
         let matched = c.matches_search(&self.search_query);
         let row = self.state.graph.rows[i].clone();
-        let outgoing = self.state.graph.edges_at(i);
+        let shown_lanes = self
+            .history_layout
+            .visible()
+            .find(|entry| entry.column == HistoryColumn::Graph)
+            .map_or(0..0, |entry| {
+                graph_visible_lanes(
+                    entry.width,
+                    self.graph_scroll.scrolled(),
+                    window.scale_factor(),
+                    self.state.graph.lanes,
+                )
+            });
+        let outgoing = self.state.graph.edges_in(i, shown_lanes.clone());
         let next_lane = self.state.graph.rows.get(i + 1).map(|row| row.lane);
         let incoming = i
             .checked_sub(1)
-            .map(|p| self.state.graph.edges_at(p))
+            .map(|p| self.state.graph.edges_in(p, shown_lanes))
+            .unwrap_or_default();
+        // The node's own lane decides a junction even when scrolled out of view.
+        let incoming_own = i
+            .checked_sub(1)
+            .map(|p| self.state.graph.edges_in(p, row.lane..row.lane + 1))
             .unwrap_or_default();
         let (link_above, link_below) = if wip_rows == 1 && !snap.head_id.is_empty() {
-            let head_row = snap.commits.iter().position(|c| c.id == snap.head_id);
             gitcrab_core::graph::head_link_at(head_row, i)
         } else {
             (false, false)
@@ -1354,7 +1381,7 @@ impl GitCrab {
         let stash = c.stash;
         let worktree_row = c.worktree.is_some();
         let junction = if link_above && row.lane == 0 {
-            let mut joined = incoming.clone();
+            let mut joined = incoming_own;
             joined.push(gitcrab_core::graph::Edge {
                 from_lane: 0,
                 to_lane: 0,
@@ -1363,7 +1390,7 @@ impl GitCrab {
             });
             row.is_junction(&joined)
         } else {
-            row.is_junction(&incoming)
+            row.is_junction(&incoming_own)
         };
         let mut el = div()
             .id(("commit", i))
