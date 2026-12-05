@@ -32,6 +32,28 @@ impl Git {
         ])
     }
 
+    /// Checks that the refs are the ones `listed` names and that each still
+    /// points at the same object, where `listed` is [`Self::read_refs`] output.
+    ///
+    /// Peeling tags and resolving upstreams make up most of a full read, and
+    /// neither changes while a ref keeps its object and the configuration is
+    /// unchanged.
+    fn refs_unchanged(&self, listed: &str) -> GitResult<bool> {
+        let now = self.run(&["for-each-ref", "--format=%(objectname)%00%(refname)"])?;
+        let tips = |text: &str, name: usize| -> Vec<(String, String)> {
+            text.lines()
+                .map(|line| {
+                    let fields: Vec<_> = line.split('\0').collect();
+                    (
+                        fields[0].into(),
+                        fields.get(name).copied().unwrap_or("").into(),
+                    )
+                })
+                .collect()
+        };
+        Ok(tips(listed, 2) == tips(&now, 1))
+    }
+
     /// Shortens each full ref name the way Git's `%(refname:short)` does with
     /// `core.warnAmbiguousRefs` at its default: the shortest name that no
     /// other revision-parsing rule resolves to an existing ref.
@@ -69,6 +91,9 @@ impl Git {
         // Each Git call costs a process start, so independent reads run side
         // by side. The identity and references are read again at the end to
         // detect a change during the refresh.
+        // A page reuses the cached refs and checks them against a cheaper
+        // listing after the log; any change falls back to a full refresh.
+        let paging = matches!(mode, HistoryRead::More) && cache.is_some();
         // Other worktrees' changes are counted on a full refresh and for
         // worktrees not seen before; other reads reuse the last counts.
         let known = match (mode, cache.as_ref()) {
@@ -77,7 +102,10 @@ impl Git {
         };
         let (reviewed, metadata, refs, stashes, worktrees) = std::thread::scope(|scope| {
             let metadata = scope.spawn(|| self.read_metadata());
-            let refs = scope.spawn(|| self.read_refs());
+            let refs = scope.spawn(|| match cache.as_ref().filter(|_| paging) {
+                Some(cached) => Ok(cached.refs.clone()),
+                None => self.read_refs(),
+            });
             let stashes = scope.spawn(|| {
                 self.run(&[
                     "stash",
@@ -163,6 +191,10 @@ impl Git {
                 && super::worktree::wip_rows(&cached.worktrees)
                     == super::worktree::wip_rows(&worktrees)
         });
+        // The cached upstreams are only current while the configuration is.
+        if paging && previous.is_none() {
+            return self.snapshot_cached(limit, HistoryRead::Full, cache);
+        }
         let reuse = previous.is_some_and(|cached| match mode {
             HistoryRead::Full => false,
             HistoryRead::Worktree => cached.limit == limit,
@@ -247,16 +279,25 @@ impl Git {
             .as_ref()
             .map(|oid| oid.trim().to_string())
             .unwrap_or_default();
-        let (identity_now, refs_now) = std::thread::scope(|scope| {
-            let refs_now = scope.spawn(|| self.read_refs());
+        let (identity_now, refs_same) = std::thread::scope(|scope| {
+            let refs_same = scope.spawn(|| {
+                if paging {
+                    self.refs_unchanged(&refs)
+                } else {
+                    self.read_refs().map(|now| now == refs)
+                }
+            });
             let identity_now = self.write_identity();
-            let refs_now = refs_now.join().map_err(|_| "Git reference read failed")?;
-            Ok::<_, String>((identity_now?, refs_now?))
+            let refs_same = refs_same.join().map_err(|_| "Git reference read failed")?;
+            Ok::<_, String>((identity_now?, refs_same?))
         })?;
         if identity_now != reviewed {
             return Err("Repository changed during refresh. Refresh again before writing.".into());
         }
-        if refs_now != refs {
+        if !refs_same {
+            if paging {
+                return self.snapshot_cached(limit, HistoryRead::Full, cache);
+            }
             return Err("References changed during refresh. Refresh again.".into());
         }
         let conflict_markers = self.conflict_marker_paths(&status);

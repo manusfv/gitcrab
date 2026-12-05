@@ -1569,6 +1569,66 @@ mod tests {
     }
 
     #[test]
+    fn load_more_reuses_cached_refs_until_an_external_ref_change() {
+        let fixture = Fixture::new();
+        fixture.history(20, 0);
+        let git = &fixture.git;
+        let mut session = Session::default();
+        session
+            .run(
+                1,
+                1,
+                Action::Open {
+                    limit: 5,
+                    trust: RepositoryTrust::Confirmed(
+                        RepositoryLocation::discover(&git.path).unwrap(),
+                    ),
+                },
+            )
+            .unwrap();
+        let ids = |reply| match reply {
+            Reply::Snapshot { snapshot, .. } => snapshot
+                .commits
+                .into_iter()
+                .map(|commit| commit.id)
+                .collect::<Vec<_>>(),
+            _ => panic!("expected snapshot"),
+        };
+        let expected = |limit| {
+            git.snapshot(limit)
+                .unwrap()
+                .commits
+                .into_iter()
+                .map(|commit| commit.id)
+                .collect::<Vec<_>>()
+        };
+        session.repo.as_mut().unwrap().observe_command = Some(|_, args| {
+            if args.iter().any(|arg| arg.contains("%(*objectname)")) {
+                return Err("full ref read".into());
+            }
+            Ok(())
+        });
+        let page = ids(session.run(1, 2, Action::LoadMore { limit: 10 }).unwrap());
+        assert_eq!(page, expected(10));
+        session.repo.as_mut().unwrap().observe_command = None;
+        let newest = git
+            .write(&[
+                "commit-tree",
+                "HEAD~12^{tree}",
+                "-p",
+                "HEAD~12",
+                "-m",
+                "newest",
+            ])
+            .unwrap();
+        git.write(&["update-ref", "refs/heads/external", newest.trim()])
+            .unwrap();
+        let page = ids(session.run(1, 3, Action::LoadMore { limit: 15 }).unwrap());
+        assert_eq!(page[0], newest.trim());
+        assert_eq!(page, expected(15));
+    }
+
+    #[test]
     fn worktree_refresh_reuses_history_but_checks_new_refs_and_loads_only_more_commits() {
         let fixture = Fixture::new();
         fixture.history(12, 0);
