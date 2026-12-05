@@ -51,6 +51,9 @@ pub struct Preferences {
     /// Minutes between automatic fetches of the repository on screen, or 0
     /// for none.
     pub auto_fetch_minutes: u32,
+    /// Whether Fetch and Pull remove remote-tracking branches deleted on the
+    /// remote.
+    pub auto_prune: bool,
 }
 
 /// Saved main window size in logical pixels.
@@ -101,6 +104,7 @@ impl Default for Preferences {
             skipped_update: None,
             last_update_check: None,
             auto_fetch_minutes: Self::DEFAULT_AUTO_FETCH_MINUTES,
+            auto_prune: true,
         }
     }
 }
@@ -225,7 +229,8 @@ impl Preferences {
             always_show_file_actions,
             check_for_updates,
             update_channel,
-            auto_fetch_minutes
+            auto_fetch_minutes,
+            auto_prune
         );
         for (repository, columns) in &edited.repository_columns {
             if previous.repository_columns.get(repository) != Some(columns) {

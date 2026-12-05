@@ -101,8 +101,9 @@ pub enum Action {
         #[serde(default)]
         expected: Option<String>,
     },
-    /// Fetches every remote with pruning. Runs off the worker and can be cancelled.
-    Fetch,
+    /// Fetches every remote, pruning when `prune` is set. Runs off the worker
+    /// and can be cancelled.
+    Fetch { prune: bool },
     /// Adds, removes, locks, unlocks or prunes worktrees.
     Worktree(crate::worktree::WorktreeChange),
     /// Removes the stash entry holding commit `id` from the stash list.
@@ -144,7 +145,7 @@ impl Action {
             Self::DiscardLines { .. } => "Discard lines",
             Self::Operation { reviewed } => reviewed.title(),
             Self::RunOperation { op, .. } => op.label(),
-            Self::Fetch => "Fetch",
+            Self::Fetch { .. } => "Fetch",
             Self::Worktree(change) => change.label(),
             Self::DropStash { .. } => "Delete stash",
             Self::RenameStash { .. } => "Edit stash message",
@@ -164,7 +165,7 @@ impl Action {
             Self::MarkResolved { path, .. } => Some(crate::git::display_path(path)),
             Self::StageAll { .. } => Some("whole worktree".into()),
             Self::Commit { message, .. } => message.lines().next().map(str::to_owned),
-            Self::Fetch => Some("all remotes".into()),
+            Self::Fetch { .. } => Some("all remotes".into()),
             Self::Worktree(change) => change.path().map(crate::presentation::display_location),
             Self::DropStash { message, .. } => Some(message.clone()),
             Self::RenameStash { subject, .. } => Some(subject.clone()),
@@ -195,7 +196,7 @@ impl Action {
     /// with [`Service::cancel_network`].
     pub fn is_network(&self) -> bool {
         match self {
-            Self::Fetch => true,
+            Self::Fetch { .. } => true,
             Self::Operation { reviewed } => reviewed.op.is_network(),
             Self::Worktree(change) => change.is_network(),
             _ => false,
@@ -251,6 +252,9 @@ pub enum Operation {
     Pull {
         #[serde(default)]
         mode: crate::git::PullMode,
+        /// Whether the fetch removes remote-tracking branches deleted on the remote.
+        #[serde(default = "prune_by_default")]
+        prune: bool,
     },
     /// Pushes the checked-out branch to its upstream, or sets one. Never forces.
     Push,
@@ -432,7 +436,7 @@ impl ReviewedOperation {
                 "Create branch {} at {id}. {head} stays checked out.",
                 self.target
             ),
-            Operation::Pull { mode } => {
+            Operation::Pull { mode, .. } => {
                 let Some(network) = &self.network else {
                     return String::new();
                 };
@@ -521,6 +525,10 @@ pub fn validate_new_branch(
     }
 }
 
+fn prune_by_default() -> bool {
+    true
+}
+
 impl Operation {
     /// Dialog title and action name before the target resolves.
     pub fn label(&self) -> &'static str {
@@ -533,7 +541,7 @@ impl Operation {
             Self::Stash => "Stash",
             Self::PopStash => "Pop stash",
             Self::ApplyStash => "Apply stash",
-            Self::Pull { mode } => mode.label(),
+            Self::Pull { mode, .. } => mode.label(),
             Self::Push => "Push",
             Self::Undo => "Undo",
             Self::Redo => "Redo",
@@ -829,6 +837,7 @@ pub trait GitWorker: Send + Sync {
         &self,
         epoch: u32,
         sequence: u32,
+        prune: bool,
     ) -> Result<oneshot::Receiver<Response>, String>;
 }
 

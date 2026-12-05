@@ -1172,7 +1172,10 @@ impl GitCrab {
         if !self.state.busy && !self.state.loading() {
             match self.after_writes.take() {
                 Some(AfterWrites::Commit) => self.commit_staged(&CommitStaged, window, cx),
-                Some(AfterWrites::Fetch) => self.mutate(Action::Fetch, window, cx),
+                Some(AfterWrites::Fetch) => {
+                    let prune = crate::preferences::current(cx).auto_prune;
+                    self.mutate(Action::Fetch { prune }, window, cx)
+                }
                 Some(AfterWrites::Operation {
                     op,
                     target,
@@ -1919,12 +1922,14 @@ impl GitCrab {
                 if self.state.busy && !self.state.blocking_write() {
                     self.after_writes = Some(AfterWrites::Fetch);
                 } else {
-                    self.mutate(Action::Fetch, window, cx);
+                    let prune = crate::preferences::current(cx).auto_prune;
+                    self.mutate(Action::Fetch { prune }, window, cx);
                 }
                 return;
             }
             Command::Pull => Operation::Pull {
                 mode: gitcrab_core::git::PullMode::default(),
+                prune: crate::preferences::current(cx).auto_prune,
             },
             Command::Push => Operation::Push,
             Command::Abort | Command::Skip => {
@@ -1972,7 +1977,8 @@ impl GitCrab {
             return;
         }
         self.close_references(window, cx);
-        self.run_operation(Operation::Pull { mode }, String::new(), window, cx);
+        let prune = crate::preferences::current(cx).auto_prune;
+        self.run_operation(Operation::Pull { mode, prune }, String::new(), window, cx);
     }
 
     /// Stops the running Fetch, Pull or Push and its helper processes.

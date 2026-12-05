@@ -87,7 +87,8 @@ impl GitCrab {
             return;
         }
         let epoch = self.state.epoch;
-        let Ok(rx) = self.service.fetch_in_background(epoch, 0) else {
+        let prune = crate::preferences::current(cx).auto_prune;
+        let Ok(rx) = self.service.fetch_in_background(epoch, 0, prune) else {
             return;
         };
         self.auto_fetch.running = true;

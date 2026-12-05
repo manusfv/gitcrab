@@ -177,15 +177,7 @@ impl Git {
         }
         // A trusted repository can still be opened from an unrelated shell or hook.
         // Resolve repo, index and config from the selected worktree and normal settings.
-        for (key, _) in std::env::vars_os() {
-            if key
-                .to_string_lossy()
-                .to_ascii_uppercase()
-                .starts_with("GIT_")
-            {
-                cmd.env_remove(key);
-            }
-        }
+        drop_inherited_git_vars(&mut cmd);
         untranslated_messages(&mut cmd);
         #[cfg(test)]
         {
@@ -428,6 +420,28 @@ impl Git {
             _ => Err(Self::failed_output(&output)),
         }
     }
+}
+
+/// Removes inherited `GIT_*` variables, which could point Git at another
+/// repository, index or config, but keeps the ones that only choose how Git
+/// connects and signs in to a remote.
+fn drop_inherited_git_vars(cmd: &mut Command) {
+    for (key, _) in std::env::vars_os() {
+        if is_dropped_git_var(&key.to_string_lossy()) {
+            cmd.env_remove(key);
+        }
+    }
+}
+
+fn is_dropped_git_var(key: &str) -> bool {
+    const KEPT: [&str; 4] = [
+        "GIT_SSH",
+        "GIT_SSH_COMMAND",
+        "GIT_SSH_VARIANT",
+        "GIT_ASKPASS",
+    ];
+    let key = key.to_ascii_uppercase();
+    key.starts_with("GIT_") && !KEPT.contains(&key.as_str())
 }
 
 /// Keeps Git's messages in English, which GitCrab matches to explain
