@@ -1,3 +1,5 @@
+//! The window: its repository tabs, the tab strip and the update notice.
+
 use super::components;
 use super::{
     components::{

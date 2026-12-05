@@ -1,3 +1,6 @@
+//! GitCrab's entry point: installs the Git backend, settings store and updater,
+//! binds the keys and opens the main window.
+
 #![cfg_attr(
     all(target_os = "windows", not(debug_assertions)),
     windows_subsystem = "windows"

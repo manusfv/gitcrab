@@ -1,3 +1,5 @@
+//! The reference sidebar: branches, remotes, tags, worktrees and stashes.
+
 use super::stashes::stash_menu;
 use super::worktrees::{worktree_menu, WorktreeCommand};
 use super::*;

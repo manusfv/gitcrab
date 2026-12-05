@@ -1,3 +1,5 @@
+//! The Settings dialog: appearance, automatic fetching and updates.
+
 use super::*;
 use gpui::component::switch::Switch;
 

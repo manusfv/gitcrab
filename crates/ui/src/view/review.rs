@@ -1,3 +1,6 @@
+//! The diff view: unified and split layouts, hunk and line actions, and Find in
+//! diff.
+
 use super::*;
 use gitcrab_core::highlight::Span;
 use std::ops::Range;

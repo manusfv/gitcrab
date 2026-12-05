@@ -1,3 +1,6 @@
+//! The history pane: the commit table with its graph, reference labels and the
+//! Working changes row.
+
 use super::*;
 use gitcrab_core::history_columns::HistoryColumn;
 mod columns;
@@ -662,7 +665,6 @@ impl GitCrab {
             .child(decoration.badge_text().to_owned());
         components::tinted_fill(
             self.button(id, ""),
-            // The checked-out branch reads as highlighted.
             branch_tint(color, if checked_out { REF_HEAD_TINT } else { REF_TINT }),
             branch_tint(
                 color,
@@ -1467,7 +1469,6 @@ impl GitCrab {
                                     .rounded(px(4.))
                                     .bg(branch_tint(color, REF_TINT))
                                     .when(ghost, |count| count.opacity(GHOST_OPACITY))
-                                    // Hide the count while the list is open.
                                     .when(refs_open, |count| count.invisible())
                                     .child(
                                         div()

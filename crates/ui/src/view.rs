@@ -1,3 +1,6 @@
+//! A repository tab: [`GitCrab`] with its toolbar, panes and status bar. Each
+//! pane and dialog lives in a submodule.
+
 mod background;
 mod branch_picker;
 #[cfg(feature = "native-evidence")]

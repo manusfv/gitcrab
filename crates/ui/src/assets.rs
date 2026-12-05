@@ -1,3 +1,5 @@
+//! Embedded logos and icons.
+
 use gpui::{AssetSource, Result, SharedString};
 use std::borrow::Cow;
 

@@ -408,6 +408,15 @@ pub const SECS_PER_HOUR: u64 = 60 * SECS_PER_MINUTE;
 pub const SECS_PER_DAY: u64 = 24 * SECS_PER_HOUR;
 
 /// Short relative time for activity records, from elapsed seconds.
+///
+/// ```
+/// use gitcrab_core::presentation::elapsed_label;
+///
+/// assert_eq!(elapsed_label(5), "just now");
+/// assert_eq!(elapsed_label(42), "42 s ago");
+/// assert_eq!(elapsed_label(150), "2 min ago");
+/// assert_eq!(elapsed_label(7200), "2 h ago");
+/// ```
 pub fn elapsed_label(seconds: u64) -> String {
     match seconds {
         0..=9 => "just now".into(),
@@ -662,6 +671,14 @@ pub fn compose_message(summary: &str, body: &str) -> String {
 
 /// Splits a commit message into its summary line and body, the inverse of
 /// [`compose_message`].
+///
+/// ```
+/// use gitcrab_core::presentation::{compose_message, split_message};
+///
+/// let message = compose_message("Fix parser", "Handles empty input.");
+/// assert_eq!(message, "Fix parser\n\nHandles empty input.");
+/// assert_eq!(split_message(&message), ("Fix parser", "Handles empty input."));
+/// ```
 pub fn split_message(message: &str) -> (&str, &str) {
     match message.split_once('\n') {
         Some((summary, body)) => (summary, body.strip_prefix('\n').unwrap_or(body)),

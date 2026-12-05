@@ -58,6 +58,13 @@ impl Commit {
 const BODY_PREVIEW_CHARS: usize = 200;
 
 /// Joins a commit body onto one line for [`Commit::body_preview`].
+///
+/// ```
+/// use gitcrab_core::git::body_preview;
+///
+/// assert_eq!(body_preview("Wraps the\nparser.\n\n- Adds tests"), "Wraps the parser. - Adds tests");
+/// assert!(body_preview(&"word ".repeat(100)).ends_with('…'));
+/// ```
 pub fn body_preview(body: &str) -> String {
     let mut preview = String::new();
     for word in body.split_whitespace() {

@@ -1,3 +1,5 @@
+//! The inspector pane: commit details, working changes and the commit composer.
+
 use super::*;
 use gitcrab_core::{
     git::{FileChange, Sequence},
@@ -301,7 +303,6 @@ impl GitCrab {
                                     )
                                 }),
                         )
-                        // Author on the left, parents on the right.
                         .child(
                             div()
                                 .id("commit-author")

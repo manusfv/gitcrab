@@ -244,7 +244,15 @@ pub fn short(id: &str) -> &str {
     &id[..id.len().min(8)]
 }
 
-/// `main`, or `detached HEAD at 1234abcd`.
+/// Where HEAD was, for review text: the branch a full `head_ref` names, or the
+/// detached commit `id` when `head_ref` is empty.
+///
+/// ```
+/// use gitcrab_core::journal::place;
+///
+/// assert_eq!(place("refs/heads/main", "1234abcd5678"), "main");
+/// assert_eq!(place("", "1234abcd5678"), "detached HEAD at 1234abcd");
+/// ```
 pub fn place(head_ref: &str, id: &str) -> String {
     match head_ref.strip_prefix("refs/heads/") {
         Some(branch) => branch.to_owned(),
@@ -253,6 +261,7 @@ pub fn place(head_ref: &str, id: &str) -> String {
     }
 }
 
+/// The first line of `text`, trimmed, in curly quotes.
 pub fn quoted(text: &str) -> String {
     format!("“{}”", text.lines().next().unwrap_or_default().trim())
 }

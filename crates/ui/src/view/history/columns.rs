@@ -1,3 +1,6 @@
+//! History table columns: sizing, reordering, resizing and the graph column's
+//! scrollbar.
+
 use super::*;
 use components::rail::RailDrag;
 use gitcrab_core::history_columns::ColumnLayout;
