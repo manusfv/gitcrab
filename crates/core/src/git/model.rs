@@ -391,7 +391,8 @@ pub struct WorktreeChanges {
 }
 
 impl WorktreeChanges {
-    /// Counts the entries of `git status --porcelain=v1 -z`.
+    /// Counts status entries: untracked and added paths as added, deleted
+    /// paths as deleted, and any other change as modified.
     pub fn count(status: &[FileChange]) -> Self {
         let mut changes = Self::default();
         for file in status {
@@ -510,10 +511,17 @@ pub fn parse_worktrees(output: &str) -> Vec<Worktree> {
 }
 
 impl StashEntry {
-    /// The stash's own message and the branch it was made on.
-    /// `On main: idea` is `("idea", Some("main"))`; Git's default
-    /// `WIP on main: abc1234 subject` has no message of its own. Branch names
-    /// cannot contain `:`, so the first `": "` ends the branch.
+    /// The stash's own message and the branch it was made on. Git's default
+    /// `WIP on` subject has no message of its own. Branch names cannot
+    /// contain `:`, so the first `": "` ends the branch.
+    ///
+    /// ```
+    /// use gitcrab_core::git::StashEntry;
+    ///
+    /// let stash = |message: &str| StashEntry { message: message.into(), ..Default::default() };
+    /// assert_eq!(stash("On main: idea").parts(), ("idea", Some("main")));
+    /// assert_eq!(stash("WIP on main: abc1234 subject").parts(), ("", Some("main")));
+    /// ```
     pub fn parts(&self) -> (&str, Option<&str>) {
         stash_parts(&self.message)
     }

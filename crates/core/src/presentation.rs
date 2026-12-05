@@ -6,8 +6,16 @@ use crate::design_tokens::geometry;
 
 /// Formats a filesystem path for people to read.
 ///
-/// Windows verbatim prefixes (`\\?\C:\…` and `\\?\UNC\server\share\…`) are
-/// replaced by their ordinary forms. Other paths are returned unchanged.
+/// Windows verbatim prefixes are replaced by their ordinary forms. Other paths
+/// are returned unchanged.
+///
+/// ```
+/// use gitcrab_core::presentation::display_path;
+///
+/// assert_eq!(display_path(r"\\?\C:\src\repo"), r"C:\src\repo");
+/// assert_eq!(display_path(r"\\?\UNC\server\share\repo"), r"\\server\share\repo");
+/// assert_eq!(display_path("/home/me/repo"), "/home/me/repo");
+/// ```
 pub fn display_path(path: &str) -> String {
     if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
         format!(r"\\{rest}")
@@ -340,6 +348,14 @@ pub fn toolbar_layout(width: f32, scale: f32, commands: usize, right_extra: f32)
 ///
 /// Names starting with the query come first, then names containing it, each
 /// in their original order. An empty query matches every name.
+///
+/// ```
+/// use gitcrab_core::presentation::filter_branches;
+///
+/// let names = ["fix/main-menu", "Main", "feature"];
+/// assert_eq!(filter_branches(&names, "main"), [1, 0]);
+/// assert_eq!(filter_branches(&names, ""), [0, 1, 2]);
+/// ```
 pub fn filter_branches<S: AsRef<str>>(names: &[S], query: &str) -> Vec<usize> {
     let query = query.trim().to_lowercase();
     if query.is_empty() {
@@ -655,6 +671,13 @@ pub fn split_message(message: &str) -> (&str, &str) {
 
 /// Shows a Git ISO-like date as `DD/MM/YYYY @ HH:MM`. Anything else is
 /// returned unchanged.
+///
+/// ```
+/// use gitcrab_core::presentation::display_date;
+///
+/// assert_eq!(display_date("2026-11-22 10:11:12 +0100"), "22/11/2026 @ 10:11");
+/// assert_eq!(display_date("yesterday"), "yesterday");
+/// ```
 pub fn display_date(date: &str) -> String {
     match (
         date.get(5..7),
@@ -828,7 +851,6 @@ mod tests {
             ]
         );
 
-        // Commits other than HEAD keep the branch as a plain label.
         let other = resolve_decorations(&snapshot, &["main".into()]);
         assert_eq!(other[0].kind, DecorationKind::Branch);
 
@@ -1233,7 +1255,6 @@ mod tests {
         assert_eq!(width, toolbar_actions_width(1., 7, true));
         // Centred on the toolbar, not on the room left over beside the selectors.
         assert!((left + width / 2. - 640.).abs() < 0.01);
-        // The selectors and search end before the actions begin.
         assert!(12. + 2. * default.selector_width + 25. + 16. <= left);
         assert!(left + width + 16. + default.search_width + 12. <= 1280.);
         assert!(default.labels());

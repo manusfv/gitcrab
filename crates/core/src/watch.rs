@@ -219,10 +219,9 @@ mod tests {
         pending.absorb(scope.change_for([&other, &build]).unwrap());
         let paths: Vec<_> = pending.ignorable_paths().unwrap().iter().collect();
         assert_eq!(paths, [&other, &build]);
-        // Metadata needs a refresh whatever the worktree paths are.
         pending.absorb(scope.change_for([&head]).unwrap());
         assert!(pending.ignorable_paths().is_none());
-        // So does an interruption, which cannot name what changed.
+        // An interruption cannot name what changed.
         let mut interrupted = scope.change_for([&build]).unwrap();
         interrupted.absorb(Change::interrupted(None));
         assert!(interrupted.ignorable_paths().is_none());

@@ -193,7 +193,7 @@ impl Action {
 
     /// Whether the action contacts a remote: Fetch, or a reviewed Pull or Push.
     /// These run beside the worker without a time budget and can be cancelled
-    /// with [`Service::cancel_network`].
+    /// with [`GitWorker::cancel_network`].
     pub fn is_network(&self) -> bool {
         match self {
             Self::Fetch { .. } => true,

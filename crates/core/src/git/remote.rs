@@ -1,11 +1,7 @@
-use super::*;
+//! Remotes and upstreams as Pull and Push see them, and plain explanations of
+//! their failures. The commands themselves run in `gitcrab-git`.
 
-// Network commands: fetch, pull and push.
-//
-// They run under a cancellable `ReadScope::network` with no time budget, so a
-// slow remote or a credential helper's sign-in window never hits the read
-// deadline. `GIT_TERMINAL_PROMPT=0` (set for every command) keeps Git from
-// waiting on a hidden terminal; credential helpers and SSH agents still work.
+use super::*;
 
 /// How Pull integrates the upstream branch into the checked-out branch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -190,6 +190,8 @@ jobs:
 
       # cargo-packager writes AppRun as 0764, which appimagetool now rejects; it
       # skips the download when the file is already there.
+      # shortcut: works around cargo-packager 0.11.8; drop this step once a
+      # newer release fixes the mode.
       - name: Fetch AppRun
         if: runner.os == 'Linux'
         run: |

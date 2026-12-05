@@ -335,7 +335,6 @@ mod tests {
         assert!(matches!(&rows[2], TreeRow::Leaf { index: 1, .. }));
         assert_eq!(rows.len(), 3);
 
-        // While filtering, collapsed folders open.
         let rows = tree_rows("repo", "Remotes", ["origin/main"], &collapsed, true);
         assert!(matches!(&rows[1], TreeRow::Leaf { index: 0, .. }));
     }

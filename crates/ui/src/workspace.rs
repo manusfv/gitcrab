@@ -1083,7 +1083,7 @@ impl Workspace {
             return None;
         }
         if self.tabs[self.active].read(cx).has_repository() {
-            // Groups worktree tabs.
+            // A worktree opens next to the last tab of its repository.
             match self
                 .tabs
                 .iter()

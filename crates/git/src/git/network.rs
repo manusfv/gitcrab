@@ -1227,7 +1227,6 @@ pub(crate) mod network_tests {
             error.message
         );
         let after = git.stash_entries().unwrap();
-        // Nothing was lost: both originals and the concurrent entry remain.
         assert_eq!(after.len(), 3, "{after:?}");
         assert!(after.iter().any(|entry| *entry == before[0]));
         assert_eq!(after.iter().filter(|(id, _)| *id == reviewed).count(), 2);

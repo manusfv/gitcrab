@@ -149,7 +149,8 @@ pub struct Controller {
     pub queue_ms: f64,
     reopen: Option<ReopenDiff>,
     selection_generation: u64,
-    // Some(true) requires a full refresh because Git metadata changed.
+    /// A watcher refresh deferred until the tab is idle. `Some(true)` when Git
+    /// metadata changed, so it must be a full refresh.
     pending_watcher_refresh: Option<bool>,
     drafts: std::collections::HashMap<std::path::PathBuf, String>,
     /// Git's prepared message for the operation in progress, once it has
@@ -161,7 +162,8 @@ pub struct Controller {
     resolving: Option<String>,
     /// A commit or reference the user activated outside loaded history.
     reveal: Option<Reveal>,
-    /// Set when a [`Reveal`] selected its commit, so the view can scroll to it.
+    /// Set when [`Self::seek_commit`] or [`Self::seek_ref`] selected its
+    /// target after paging, so the view can scroll to it.
     pub revealed: bool,
 }
 
@@ -186,7 +188,8 @@ pub enum Seek {
 pub const HISTORY_PAGE: usize = 500;
 /// Most commits a history snapshot ever holds.
 pub const HISTORY_MAX: usize = 100_000;
-/// History depth at which automatic paging for a [`Reveal`] stops.
+/// History depth at which [`Controller::seek_commit`] and
+/// [`Controller::seek_ref`] stop paging.
 pub const REVEAL_LIMIT: usize = 20_000;
 impl Default for Controller {
     fn default() -> Self {
@@ -1966,7 +1969,6 @@ mod tests {
                 unstage: false,
             })
             .unwrap();
-        // The old patch stays visible but its actions are unavailable.
         assert!(c.patch.is_some() && !c.patch_ready());
         let done = Ok(Reply::Done {
             message: "ok".into(),
@@ -2031,7 +2033,6 @@ mod tests {
             diff: Some(Box::new(shown(write.sequence, 1))),
         });
         let refresh = c.complete(Lane::Mutation, reply(&write, done));
-        // The refresh still runs, but the new patch is usable at once.
         assert!(matches!(refresh[..], [(Lane::Snapshot, _)]));
         assert!(c.patch_ready());
         assert_eq!(c.patch.as_ref().unwrap().token, write.sequence);
@@ -2223,7 +2224,6 @@ mod tests {
             ),
         );
         assert!(matches!(jobs[..], [(Lane::Snapshot, _)]));
-        // The predicted move stays on screen until that refresh lands.
         assert_eq!(
             c.snapshot.as_ref().unwrap().status[0],
             change("b", ' ', 'M')
@@ -2399,7 +2399,6 @@ mod tests {
                 }),
             ),
         );
-        // b now stages with the entry Git reports after the hunk write.
         let [(Lane::Mutation, next)] = &jobs[..] else {
             panic!("expected the queued write to start, got {jobs:?}");
         };
@@ -2456,7 +2455,6 @@ mod tests {
             panic!("expected the held open to start, got {jobs:?}");
         };
         assert!(matches!(open.action, Action::Open { .. }));
-        // The other repository's b is not staged when it loads.
         let jobs = c.complete(
             Lane::Snapshot,
             reply(
@@ -2491,7 +2489,6 @@ mod tests {
             refresh: true,
         });
         let jobs = c.complete(Lane::Mutation, reply(&first, failure));
-        // Only the refresh after the failure follows; the status comes back.
         assert!(matches!(jobs[..], [(Lane::Snapshot, _)]));
         assert_eq!(c.queued_writes(), 0);
         assert_eq!(c.snapshot.as_ref().unwrap().status, original);
@@ -2528,7 +2525,6 @@ mod tests {
                 unstage: false,
             })
             .unwrap();
-        // b's diff cannot change, so it stays usable while a is written.
         assert!(c.patch_ready() && !c.write_touches_patch());
         // A hunk click on it waits for that write instead of being dropped.
         assert!(c
@@ -2546,7 +2542,6 @@ mod tests {
                 fresh_state(vec![change("a", 'M', ' '), change("b", ' ', 'M')]),
             ),
         );
-        // The hunk write starts with the same token; nothing reloads the diff.
         assert!(matches!(
             &jobs[..],
             [(Lane::Mutation, Request { action: Action::Hunk { token, .. }, .. })] if *token == read.sequence
@@ -2570,7 +2565,6 @@ mod tests {
             reviewed: None,
         };
         let (_, write) = c.mutate(commit()).unwrap();
-        // Staged files leave the list at once; working-tree edits stay.
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("b", ' ', 'M'), change("c", ' ', 'M')]);
         assert!(c.busy && !c.blocking_write());
@@ -2580,7 +2574,6 @@ mod tests {
             refresh: true,
         });
         c.complete(Lane::Mutation, reply(&write, failure));
-        // The commit failed: the staged files come back.
         assert_eq!(c.snapshot.as_ref().unwrap().status, before);
     }
     #[test]
@@ -2594,7 +2587,6 @@ mod tests {
             ..Default::default()
         };
         let (_, write) = c.mutate(Action::StageAll { unstage: false }).unwrap();
-        // Both files show as staged before Git answers.
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("a", 'M', ' '), change("b", 'A', ' ')]);
         assert_eq!(c.pending_paths, ["a", "b"]);
@@ -2604,7 +2596,6 @@ mod tests {
             refresh: true,
         });
         c.complete(Lane::Mutation, reply(&write, failure));
-        // The write failed: the status Git last reported comes back.
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("a", ' ', 'M'), change("b", '?', '?')]);
         assert!(c.pending_paths.is_empty());
@@ -2792,7 +2783,6 @@ mod tests {
         );
         assert!(c.is_previewing(ReferenceKind::LocalBranch, "feature"));
 
-        // Selecting the same commit in the graph is not a branch preview.
         c.select(Some("tip".into()));
         assert!(!c.is_previewing(ReferenceKind::LocalBranch, "feature"));
     }

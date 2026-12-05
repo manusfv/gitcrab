@@ -429,7 +429,6 @@ mod tests {
             Command::Redo.availability(&cx).reason(),
             Some(crate::journal::NOTHING_TO_REDO)
         );
-        // Pop stays visible without a stash, disabled with its reason.
         let empty = CommandContext {
             stash_count: 0,
             ..cx
@@ -449,7 +448,6 @@ mod tests {
             unborn: true,
             ..ready()
         };
-        // An unborn HEAD does not hide a step whose own checks pass.
         assert!(Command::Undo.availability(&cx).enabled());
         assert_eq!(
             Command::Undo.describe_with_summary(&cx, Some("commit “Fix parser”")),
@@ -564,7 +562,6 @@ mod tests {
             Command::Push.availability(&detached).reason(),
             Some(NETWORK_DETACHED)
         );
-        // Fetch still works without a checked-out branch.
         assert!(Command::Fetch.availability(&detached).enabled());
         let untracked = CommandContext {
             upstream: false,

@@ -90,9 +90,17 @@ fn parse(version: &str) -> Option<Version> {
 }
 
 /// Whether `candidate` is a newer release than `current`, by semver
-/// precedence: `0.1.0` is newer than `0.1.0-alpha.3`, and `alpha.10` newer
-/// than `alpha.9`. Build metadata does not count. Versions that do not
-/// parse are never newer.
+/// precedence. Build metadata does not count. Versions that do not parse are
+/// never newer.
+///
+/// ```
+/// use gitcrab_core::updates::is_newer;
+///
+/// assert!(is_newer("0.1.0", "0.1.0-alpha.3"));
+/// assert!(is_newer("v0.1.0-alpha.10", "0.1.0-alpha.9"));
+/// assert!(!is_newer("1.0.0+build.2", "1.0.0+build.1"));
+/// assert!(!is_newer("latest", "0.1.0"));
+/// ```
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     match (parse(candidate), parse(current)) {
         (Some(candidate), Some(current)) => candidate.cmp_precedence(&current) == Ordering::Greater,
@@ -416,7 +424,6 @@ mod tests {
         assert_eq!(progress(0, Some(200)).percent(), Some(0));
         assert_eq!(progress(84, Some(200)).percent(), Some(42));
         assert_eq!(progress(200, Some(200)).percent(), Some(100));
-        // More than announced still reads as complete.
         assert_eq!(progress(300, Some(200)).percent(), Some(100));
         assert_eq!(progress(10, None).percent(), None);
         assert_eq!(progress(10, Some(0)).percent(), None);

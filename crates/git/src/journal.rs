@@ -1021,7 +1021,6 @@ mod tests {
             "Undid commit “second”."
         );
         assert_eq!(head(git), ("refs/heads/main".into(), parent.clone()));
-        // The commit's changes stay staged; the working tree is untouched.
         assert_eq!(
             git.run(&["diff", "--cached", "--name-only"]).unwrap(),
             "tracked.txt\n"
@@ -1226,7 +1225,6 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert!(entries[0].1.ends_with("wip"), "{entries:?}");
         assert!(!git.has_tracked_changes().unwrap());
-        // The redone entry tracks the new stash object.
         let Change::Stash { stash, .. } = &journal.top(Direction::Undo).unwrap().change else {
             panic!("stash entry expected");
         };
@@ -1423,7 +1421,6 @@ mod tests {
         assert!(!git.path.join("pulled.txt").exists());
         step(&mut journal, git, Direction::Redo).unwrap();
         assert_eq!(head(git).1, after);
-        // An unchanged branch records nothing.
         journal.record_branch_move(
             "pull",
             "pull".into(),

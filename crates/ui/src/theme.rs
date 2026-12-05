@@ -328,7 +328,7 @@ pub fn install(cx: &mut App) {
 }
 
 /// Gives scrollbars drawn by the component library (popup menus, text inputs) the
-/// same slim look as [`slim_scrollbar`](crate::components::layout::slim_scrollbar).
+/// same slim look as the app's own `slim_scrollbar`.
 /// Library containers have no room reserved for it, so scrollable menus pad their
 /// own entries instead.
 ///

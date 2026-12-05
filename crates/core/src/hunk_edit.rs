@@ -397,7 +397,6 @@ mod tests {
         // Rows: 0 @@, 1 -a, 2 +b, 3 @@, 4 x, 5 -y, 6 \, 7 +y.
         let first = select_lines(patch, &[1, 2], Keep::Before).unwrap();
         assert_eq!(first.patch.matches("@@ ").count(), 1);
-        // The kept "y" without a newline stays last; the addition goes before it.
         let added_only = select_lines(patch, &[7], Keep::Before).unwrap();
         assert!(added_only
             .patch
@@ -410,7 +409,6 @@ mod tests {
         assert!(whole
             .patch
             .ends_with("@@ -9,2 +9,2 @@\n x\n-y\n\\ No newline at end of file\n+y\n"));
-        // Removing a new file's lines one at a time is refused.
         let added = "diff --git a/n b/n\nnew file mode 100644\n--- /dev/null\n+++ b/n\n@@ -0,0 +1,2 @@\n+a\n+b\n";
         assert!(select_lines(added, &[1], Keep::After).is_err());
         let staged = select_lines(added, &[2], Keep::Before).unwrap();

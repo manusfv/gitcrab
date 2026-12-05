@@ -175,12 +175,10 @@ mod tests {
         // Past the right edge: scroll until it sits in the middle.
         assert!(scroll.reveal(235., 15.));
         assert_eq!(scroll.scrolled(), 185.);
-        // Already in view, even off-centre: nothing moves.
         assert!(!scroll.reveal(205., 15.));
         // Past the left edge: scroll back until it sits in the middle.
         assert!(scroll.reveal(180., 15.));
         assert_eq!(scroll.scrolled(), 130.);
-        // Never past either end.
         scroll.reveal(10., 15.);
         assert_eq!(scroll.scrolled(), 0.);
         scroll.reveal(1000., 15.);

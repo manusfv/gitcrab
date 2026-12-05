@@ -2673,7 +2673,6 @@ mod tests {
         assert!(run(&mut session, Action::Operation { reviewed: redo }).is_ok());
         assert_ne!(git.resolve_commit("HEAD").unwrap(), parent);
 
-        // A reviewed operation is recorded too, and clears Redo.
         let undo = review(&mut session, Operation::Undo, "");
         assert!(run(&mut session, Action::Operation { reviewed: undo }).is_ok());
         let branch = review(&mut session, Operation::CreateBranch, "topic");
@@ -2759,7 +2758,6 @@ mod tests {
                 .unwrap();
         latest.execute(git).unwrap();
         assert_eq!(git.write_identity().unwrap(), actual);
-        // The popped "new" entry is gone; the older "old" entry remains.
         let remaining = git.run(&["stash", "list", "--format=%gs"]).unwrap();
         assert_eq!(stash.lines().count(), 2);
         assert_eq!(remaining.lines().count(), 1);
@@ -3600,7 +3598,6 @@ mod tests {
             step(Direction::Redo);
             assert_eq!(local.git.resolve_commit("HEAD").unwrap(), theirs);
 
-            // Redo moved the entry back onto the undo stack.
             let status = session.journal.lock().unwrap().status(&local.git);
             assert_eq!(status.state(Direction::Redo), StepState::Empty);
         }

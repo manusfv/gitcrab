@@ -259,6 +259,13 @@ pub fn hunk_of(content: &Content, line: usize) -> Option<usize> {
 
 /// Splits a hunk header into its line ranges and the enclosing-scope text
 /// Git adds after the closing `@@`, such as a function signature.
+///
+/// ```
+/// use gitcrab_core::diff::hunk_header_parts;
+///
+/// assert_eq!(hunk_header_parts("@@ -1,2 +1,3 @@ fn main() {"), ("-1,2 +1,3", "fn main() {"));
+/// assert_eq!(hunk_header_parts("@@ -1 +1 @@"), ("-1 +1", ""));
+/// ```
 pub fn hunk_header_parts(header: &str) -> (&str, &str) {
     let body = header.strip_prefix("@@ ").unwrap_or(header);
     match body.split_once(" @@") {
@@ -302,6 +309,15 @@ fn char_columns(c: char) -> usize {
 
 /// Splits `text` into byte ranges at most `columns` wide, breaking at any
 /// character as GitHub Desktop's split diff does. Empty text is one empty range.
+///
+/// ```
+/// use gitcrab_core::diff::wrap_ranges;
+///
+/// assert_eq!(wrap_ranges("abcde", 2), [0..2, 2..4, 4..5]);
+/// // Each of these characters is three bytes and two columns wide.
+/// assert_eq!(wrap_ranges("日本語", 4), [0..6, 6..9]);
+/// assert_eq!(wrap_ranges("", 4), [0..0]);
+/// ```
 pub fn wrap_ranges(text: &str, columns: usize) -> Vec<std::ops::Range<usize>> {
     let columns = columns.max(1);
     let mut ranges = Vec::new();
@@ -710,7 +726,6 @@ mod tests {
         let new = ["x", "a", "b", "c", "d"];
         assert_eq!(reanchor(&old, &new, 1..3), Some(2..4));
         assert_eq!(reanchor(&old, &["a", "z", "d"], 1..3), None);
-        // The nearest repeated run wins.
         assert_eq!(
             reanchor(&["b", "x", "b"], &["b", "y", "y", "b"], 2..3),
             Some(3..4)

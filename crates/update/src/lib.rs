@@ -655,7 +655,6 @@ mod tests {
     fn download(updater: &ManifestUpdater) -> (Result<(), String>, DownloadProgress) {
         let UpdateDownload { progress, done } = updater.download("9.0.0").unwrap();
         let result = done.blocking_recv().unwrap();
-        // The progress channel closed before the reply.
         assert!(progress.has_changed().is_err());
         let last = *progress.borrow();
         (result, last)

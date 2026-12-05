@@ -104,7 +104,8 @@ impl HistoryColumns {
     /// A customized layout keeps its saved widths where they fit. Otherwise
     /// text columns grow with the text size, Author and Date appear when they
     /// fit and SHA yields its space first. Either way the table never needs to
-    /// scroll sideways: see [`HistoryColumns::fit`].
+    /// scroll sideways: the message gives up its space first, then the other
+    /// columns shrink in proportion, never below their minimum widths.
     pub fn adapted(&self, available: f32, scale: f32) -> Self {
         if !available.is_finite() || available <= 0. {
             return self.clone();
@@ -346,24 +347,19 @@ mod tests {
         assert!(layout.customized);
         let width = |l: &HistoryColumns, c| l.columns.iter().find(|e| e.column == c).unwrap().width;
         let total = |l: &HistoryColumns| l.visible().map(|e| e.width).sum::<f32>();
-        // Room to spare keeps the saved widths.
         assert_eq!(layout.adapted(2000., 1.), layout);
-        // The message gives way first.
         let fitted = layout.adapted(1200., 1.);
         assert_eq!(total(&fitted), 1200.);
         assert_eq!(width(&fitted, HistoryColumn::Message), 500.);
         assert_eq!(width(&fitted, HistoryColumn::Graph), 400.);
-        // Then the others shrink in proportion to their room above the minimum.
         let fitted = layout.adapted(700., 1.);
         assert!((total(&fitted) - 700.).abs() < 0.01);
         assert_eq!(width(&fitted, HistoryColumn::Message), 200.);
         assert!(width(&fitted, HistoryColumn::Graph) > width(&fitted, HistoryColumn::References));
-        // Below every minimum the columns stop at their minimums.
         let fitted = layout.adapted(100., 1.);
         for entry in fitted.visible() {
             assert_eq!(entry.width, entry.column.minimum_width());
         }
-        // The saved widths themselves are untouched.
         assert_eq!(width(&layout, HistoryColumn::Graph), 400.);
     }
 

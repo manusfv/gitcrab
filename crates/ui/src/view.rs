@@ -3803,7 +3803,6 @@ mod graph_geometry_tests {
                     let edge = f32::from(x(lane) - graph_stroke(scale) / 2.) * scale;
                     assert!((edge - edge.round()).abs() < 0.001);
                 }
-                // Scrolling moves every lane left by about the scrolled amount.
                 let shift = f32::from(unscrolled(3) - x(3));
                 assert!((shift - scrolled).abs() <= 1. / scale);
             }
@@ -3826,7 +3825,6 @@ mod graph_geometry_tests {
             let (right, pinned) = node(9, 0.);
             assert!(pinned);
             assert!(right < bounds.right() && right > bounds.right() - px(20.));
-            // Every lane past the edge stacks in the same place.
             assert_eq!(node(20, 0.).0, right);
             // A node slides with its lane and stops where it reaches the pin
             // spot, without jumping, as the lanes move under it.
@@ -3844,13 +3842,11 @@ mod graph_geometry_tests {
             assert!(strips[0].left() < right - px(6.));
             assert_eq!(strips[0].right(), bounds.right());
             assert_eq!(strips[0].size.height, bounds.size.height);
-            // Scrolled right, early lanes stick to the left edge instead.
             let (left, pinned) = node(0, 200.);
             assert!(pinned);
             assert!(left > bounds.left() && left < bounds.left() + px(20.));
             let x = graph_lane_positions(bounds, scale, 200.);
             assert_eq!(node(10, 200.), (x(10), false));
-            // Scrolled partway, both edges have a strip; at the end, only the left.
             assert_eq!(graph_sticky_strips(bounds, 200., max, scale).len(), 2);
             let strips = graph_sticky_strips(bounds, max, max, scale);
             assert_eq!(strips.len(), 1);

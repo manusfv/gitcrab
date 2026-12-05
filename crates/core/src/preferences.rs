@@ -502,7 +502,6 @@ mod tests {
             history_columns: legacy.clone(),
             ..Default::default()
         };
-        // Repositories without their own layout use the one older versions saved.
         assert_eq!(previous.columns_for("one"), legacy);
 
         let mut one = HistoryColumns::default();
@@ -625,7 +624,6 @@ mod tests {
         assert!(!is_trusted(&trusted, &new_common_dir));
         assert!(!is_trusted(&trusted, &other_worktree));
 
-        // Trusting new metadata for the same worktree replaces the old entry.
         remember_trust(&mut trusted, &other_worktree);
         remember_trust(&mut trusted, &new_git_dir);
         assert_eq!(trusted, [other_worktree, new_git_dir]);

@@ -4,9 +4,18 @@
 /// The folder a clone of `url` gets by default, as `git clone` names it:
 /// the last path segment without a trailing `.git`.
 ///
-/// Handles URLs (`https://host/owner/repo.git`), scp-like addresses
-/// (`git@host:owner/repo.git`) and local paths. `None` when the URL has no
-/// usable last segment.
+/// Handles URLs, scp-like addresses and local paths. `None` when the URL has
+/// no usable last segment.
+///
+/// ```
+/// use gitcrab_core::git::clone_folder_name;
+///
+/// assert_eq!(clone_folder_name("https://host/owner/repo.git").as_deref(), Some("repo"));
+/// assert_eq!(clone_folder_name("git@host:owner/repo.git/").as_deref(), Some("repo"));
+/// assert_eq!(clone_folder_name(r"C:\src\repo").as_deref(), Some("repo"));
+/// assert_eq!(clone_folder_name("https://host/").as_deref(), Some("host"));
+/// assert_eq!(clone_folder_name(""), None);
+/// ```
 pub fn clone_folder_name(url: &str) -> Option<String> {
     let trimmed = url.trim().trim_end_matches(['/', '\\']);
     let last = trimmed.rsplit(['/', '\\', ':']).next()?;

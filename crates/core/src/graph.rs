@@ -111,9 +111,9 @@ pub struct GraphRow {
     pub lane: usize,
     /// Color index to map onto the renderer's lane palette.
     pub color: usize,
-    // Segments originating at this row's commit.
+    /// Segments originating at this row's commit.
     edges: Vec<Edge>,
-    // Passing lanes that meet the next row's commit.
+    /// Passing lanes that meet the next row's commit.
     joins: Vec<Edge>,
     /// Rows of this commit's parents that are in the loaded history.
     #[serde(default)]
