@@ -1,7 +1,7 @@
 name: Checks
 
-# Pull requests into main run the checks and a release build on Windows,
-# Linux and macOS.
+# Pull requests into main run the checks on Windows, Linux and macOS. Pushes
+# to main and manual runs also run a release build.
 on:
   pull_request:
     branches: [main]
@@ -127,6 +127,7 @@ jobs:
           Check core @('test', '--locked', '-p', 'gitcrab-core')
           Check native @('test', '--locked', '--workspace', '--all-features', '--exclude', 'gitcrab-core')
       - name: Release build
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $env:GITCRAB_BUILD_REVISION = git rev-parse HEAD
