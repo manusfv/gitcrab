@@ -344,9 +344,9 @@ impl OperationRun for ReviewedOperation {
             .as_ref()
             .ok_or("Review the operation again before running it.")?;
         match self.op {
-            Operation::Pull { mode } => {
+            Operation::Pull { mode, prune } => {
                 let outcome = git
-                    .pull(network, mode, scope)
+                    .pull(network, mode, prune, scope)
                     .map_err(|error| operation_failure(git, error, &self.destination))?;
                 Ok((outcome.message.clone(), Some(outcome)))
             }
@@ -558,12 +558,13 @@ impl Service {
         &self,
         epoch: u32,
         sequence: u32,
+        prune: bool,
     ) -> Result<oneshot::Receiver<Response>, String> {
         self.enqueue(
             Request {
                 epoch,
                 sequence,
-                action: Action::Fetch,
+                action: Action::Fetch { prune },
             },
             true,
         )
@@ -684,7 +685,7 @@ impl NetworkJob {
     fn run(self) -> Response {
         let start = std::time::Instant::now();
         let result = match &self.action {
-            Action::Fetch => self.git.fetch(&self.scope),
+            Action::Fetch { prune } => self.git.fetch(*prune, &self.scope),
             Action::Worktree(change) => self.git.change_worktree(change, Some(&self.scope)),
             Action::Operation { reviewed } => {
                 reviewed
@@ -1230,7 +1231,7 @@ impl Session {
                 let ran = reviewed.execute(g)?;
                 self.operation_done(g, &reviewed, before, ran)
             }
-            Action::Fetch => return Err("Fetch runs as a network operation.".into()),
+            Action::Fetch { .. } => return Err("Fetch runs as a network operation.".into()),
             Action::Worktree(change) => Reply::Done {
                 message: g.change_worktree(&change, None)?,
                 committed_draft: None,
@@ -3396,6 +3397,7 @@ mod tests {
                 &local.git,
                 Operation::Pull {
                     mode: PullMode::FastForwardIfPossible,
+                    prune: true,
                 },
                 String::new(),
                 identity,
@@ -3479,6 +3481,7 @@ mod tests {
                 &local.git,
                 Operation::Pull {
                     mode: PullMode::FastForwardOnly,
+                    prune: true,
                 },
                 String::new(),
                 identity,
@@ -3500,6 +3503,7 @@ mod tests {
                 &local.git,
                 Operation::Pull {
                     mode: PullMode::FastForwardIfPossible,
+                    prune: true,
                 },
                 String::new(),
                 identity,
@@ -3738,7 +3742,7 @@ mod tests {
                 .submit(Request {
                     epoch: 1,
                     sequence: 2,
-                    action: Action::Fetch,
+                    action: Action::Fetch { prune: true },
                 })
                 .unwrap();
             // Reads keep working while the remote hangs.
@@ -3786,7 +3790,7 @@ mod tests {
                 .unwrap();
             assert!(open.result.is_ok());
             let start = std::time::Instant::now();
-            let background = service.fetch_in_background(1, 2).unwrap();
+            let background = service.fetch_in_background(1, 2, true).unwrap();
             // The user's cancel is for the user's own job.
             service.cancel_network();
             std::thread::sleep(std::time::Duration::from_millis(300));
@@ -3794,7 +3798,7 @@ mod tests {
                 .submit(Request {
                     epoch: 1,
                     sequence: 3,
-                    action: Action::Fetch,
+                    action: Action::Fetch { prune: true },
                 })
                 .unwrap();
             let replaced = background.blocking_recv().unwrap().result.unwrap_err();

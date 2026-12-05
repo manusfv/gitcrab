@@ -32,6 +32,7 @@ impl GitCrab {
             preferences.check_for_updates = shared.check_for_updates;
             preferences.update_channel = shared.update_channel;
             preferences.auto_fetch_minutes = shared.auto_fetch_minutes;
+            preferences.auto_prune = shared.auto_prune;
         }
         let weak = cx.weak_entity();
         let close = weak.clone();
@@ -552,6 +553,7 @@ impl GitCrab {
                                 check_for_updates: kept.check_for_updates,
                                 update_channel: kept.update_channel,
                                 auto_fetch_minutes: kept.auto_fetch_minutes,
+                                auto_prune: kept.auto_prune,
                                 ..Preferences::default()
                             };
                             v.compact = false;
@@ -601,6 +603,20 @@ impl GitCrab {
                     },
                     cx,
                 ),
+            )
+            .into_any_element(),
+            modal::setting_row(
+                "Prune when fetching",
+                Some("Removes remote branches that were deleted on the remote.".into()),
+                Switch::new("auto-prune")
+                    .checked(self.preferences.auto_prune)
+                    .tab_stop(true)
+                    .accessibility_label("Prune when fetching")
+                    .on_click(cx.listener(|v, checked: &bool, w, cx| {
+                        v.preferences.auto_prune = *checked;
+                        v.persist_preferences(w, cx);
+                        cx.notify();
+                    })),
             )
             .into_any_element()],
         );
