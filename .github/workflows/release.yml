@@ -21,7 +21,7 @@ concurrency:
 env:
   TAG: ${{ github.ref_name }}
   RUST_VERSION: "1.99.1"
-  CARGO_PACKAGER_VERSION: "0.11.8"
+  PACKAGER_VERSION: "0.11.8"
 
 jobs:
   # Cheap checks before any expensive build.
@@ -99,11 +99,12 @@ jobs:
           rustup toolchain install "${env:RUST_VERSION}-${{ matrix.target }}" --profile minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "RUSTUP_TOOLCHAIN=${env:RUST_VERSION}-${{ matrix.target }}" >> $env:GITHUB_ENV
-      # Tag refs can only restore caches saved by the same tag or by main, so this
-      # mainly speeds up re-runs of a failed release.
+      # rust-cache hashes CARGO_* and RUST* variables into the key; keep them equal
+      # to the checks job's so this restores the cache main saves.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: release-${{ matrix.target }}
+          shared-key: ${{ matrix.target }}
+          save-if: false
       - name: Test
         shell: bash
         run: |
@@ -115,8 +116,8 @@ jobs:
       - name: Install cargo-packager
         shell: bash
         run: |
-          if [[ "$(cargo packager --version 2>/dev/null)" != *" $CARGO_PACKAGER_VERSION" ]]; then
-            cargo install --locked cargo-packager --version "$CARGO_PACKAGER_VERSION"
+          if [[ "$(cargo packager --version 2>/dev/null)" != *" $PACKAGER_VERSION" ]]; then
+            cargo install --locked cargo-packager --version "$PACKAGER_VERSION"
           fi
 
       # macOS signing is optional. Without the secrets below the job builds
