@@ -307,6 +307,7 @@ impl Git {
                 remote,
                 reviewed: Some(reviewed),
                 journal: Default::default(),
+                ref_labels: Default::default(),
             },
             history.graph.clone(),
             !reuse,

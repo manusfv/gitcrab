@@ -673,9 +673,55 @@ pub struct RepoSnapshot {
     /// Undo and Redo availability, filled in by the tab's worker.
     #[serde(default)]
     pub journal: crate::journal::JournalStatus,
+    /// Built on first use by [`Self::ref_labels`].
+    #[serde(skip)]
+    pub ref_labels: std::sync::OnceLock<Box<RefLabels>>,
+}
+
+/// The snapshot's references by display label, so looking one up does not
+/// walk lists that can hold tens of thousands of references.
+#[derive(Clone, Debug, Default)]
+pub struct RefLabels {
+    local: std::collections::HashSet<String>,
+    remote: std::collections::HashMap<String, String>,
+    tags: std::collections::HashMap<String, String>,
+}
+
+impl RefLabels {
+    pub fn is_local(&self, name: &str) -> bool {
+        self.local.contains(name)
+    }
+    /// The full name of the first remote-tracking branch labelled `label`.
+    pub fn remote(&self, label: &str) -> Option<&str> {
+        self.remote.get(label).map(String::as_str)
+    }
+    /// The full name of the first tag labelled `label`.
+    pub fn tag(&self, label: &str) -> Option<&str> {
+        self.tags.get(label).map(String::as_str)
+    }
 }
 
 impl RepoSnapshot {
+    /// Indexes the branch, remote and tag lists on first use. Those lists are
+    /// only ever replaced with a new snapshot, never edited in place, so the
+    /// index stays current.
+    pub fn ref_labels(&self) -> &RefLabels {
+        self.ref_labels.get_or_init(|| {
+            let by_label = |refs: &[ReferenceTip]| {
+                let mut map = std::collections::HashMap::with_capacity(refs.len());
+                for r in refs {
+                    map.entry(r.label.clone())
+                        .or_insert_with(|| r.full_name.clone());
+                }
+                map
+            };
+            Box::new(RefLabels {
+                local: self.branches.iter().map(|b| b.name.clone()).collect(),
+                remote: by_label(&self.remote_refs),
+                tags: by_label(&self.tags),
+            })
+        })
+    }
     /// Returns distinct changed destination paths across staged and unstaged changes.
     pub fn unique_changes(&self) -> std::collections::BTreeSet<&str> {
         self.status.iter().map(|f| f.path.as_str()).collect()

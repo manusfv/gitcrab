@@ -62,9 +62,26 @@ impl Graph {
     ///
     /// Panics if `row` is outside [`Self::rows`].
     pub fn edges_at(&self, row: usize) -> Vec<Edge> {
+        self.edges_in(row, 0..self.pass_through.len())
+    }
+
+    /// Like [`Self::edges_at`], but only lanes in `lanes` pass through; joins
+    /// and the row's own edges are kept whatever lanes they reach. The cost
+    /// grows with the range, not with every lane in the history.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `row` is outside [`Self::rows`].
+    pub fn edges_in(&self, row: usize, lanes: std::ops::Range<usize>) -> Vec<Edge> {
         let data = &self.rows[row];
         let mut edges = data.joins.clone();
-        for (lane, ranges) in self.pass_through.iter().enumerate() {
+        let end = lanes.end.min(self.pass_through.len());
+        let start = lanes.start.min(end);
+        for (lane, ranges) in self.pass_through[start..end]
+            .iter()
+            .enumerate()
+            .map(|(offset, ranges)| (start + offset, ranges))
+        {
             let index = ranges.partition_point(|range| range.end <= row);
             if let Some(range) = ranges.get(index).filter(|range| range.start <= row) {
                 edges.push(Edge {
@@ -655,6 +672,42 @@ mod tests {
         };
         assert_eq!(merges(0), [false, true]);
         assert!(merges(1).iter().all(|merge| !merge));
+    }
+    #[test]
+    fn edges_in_keeps_joins_and_own_edges_and_only_passing_lanes_in_range() {
+        let graph = layout(&[
+            c("merge", &["a", "b"]),
+            c("x", &["base"]),
+            c("a", &["base"]),
+            c("y", &["base"]),
+            c("b", &["base"]),
+            c("z", &[]),
+            c("base", &[]),
+        ]);
+        let key = |e: &Edge| (e.from_lane, e.to_lane, e.color, e.merge);
+        let sorted = |mut edges: Vec<Edge>| {
+            edges.sort_by_key(key);
+            edges
+        };
+        for row in 0..graph.rows.len() {
+            let all = graph.edges_at(row);
+            let own =
+                |e: &Edge| graph.rows[row].joins.contains(e) || graph.rows[row].edges.contains(e);
+            for lanes in [0..0, 0..1, 1..3, 2..usize::MAX, 0..graph.lanes] {
+                let expected = all
+                    .iter()
+                    .filter(|e| own(e) || lanes.contains(&e.from_lane))
+                    .copied()
+                    .collect();
+                assert_eq!(
+                    sorted(graph.edges_in(row, lanes.clone())),
+                    sorted(expected),
+                    "row {row}, lanes {lanes:?}"
+                );
+            }
+        }
+        assert!((0..graph.rows.len())
+            .any(|row| graph.edges_at(row).len() > graph.edges_in(row, 0..1).len()));
     }
     #[test]
     fn head_reservation_is_stable_when_head_arrives_on_a_later_page() {
