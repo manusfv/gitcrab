@@ -111,6 +111,8 @@ const DIFF_SIDE_GAPS: f32 = 16.;
 /// leaving the history about 400 px next to the inspector.
 const SINGLE_PANE_BELOW: f32 = 648.;
 const RAIL_BELOW: f32 = 1000.;
+/// Narrowest the center pane gets, at the default font size, before the layout folds.
+const MIN_CENTER_WIDTH: f32 = 280.;
 const INSPECTOR_EDITOR_MIN_WIDTH: f32 = 100.;
 /// Toolbar room estimates, at the default font size, for the search status
 /// text per character and for the Load more button.
@@ -2927,10 +2929,14 @@ impl Render for GitCrab {
             self.diff_match = None;
         }
         let ui_scale = self.preferences.font_size / BASE_FONT_SIZE;
-        let single_pane = f32::from(window.viewport_size().width)
-            < SINGLE_PANE_BELOW * ui_scale + geometry::SIZE_SHELL_RAIL;
-        let rail = in_diff || f32::from(window.viewport_size().width) < RAIL_BELOW * ui_scale;
         let viewport_width = f32::from(window.viewport_size().width);
+        let min_center = MIN_CENTER_WIDTH * ui_scale;
+        let sides = self.preferences.inspector_width + 2. * SEAM;
+        let single_pane = viewport_width
+            < (SINGLE_PANE_BELOW * ui_scale).max(sides + min_center) + geometry::SIZE_SHELL_RAIL;
+        let rail = in_diff
+            || viewport_width
+                < (RAIL_BELOW * ui_scale).max(self.preferences.nav_width + sides + min_center);
         self.single_pane = single_pane;
         // The inspector can be hidden while reviewing a diff to give it room.
         let collapsed = in_diff && self.inspector_collapsed && !single_pane;
@@ -3326,9 +3332,14 @@ impl Render for GitCrab {
                             } else {
                                 px(Preferences::MIN_NAV_WIDTH)..px(Preferences::MAX_NAV_WIDTH)
                             })
+                            .fixed()
                             .child(sidebar),
                     )
-                    .child(resizable_panel().child(div().size_full().pl(px(SEAM)).child(center)))
+                    .child(
+                        resizable_panel()
+                            .size_range(px(min_center)..Pixels::MAX)
+                            .child(div().size_full().pl(px(SEAM)).child(center)),
+                    )
                     .when(!collapsed, |panels| {
                         panels.child(
                             resizable_panel()
@@ -3337,6 +3348,7 @@ impl Render for GitCrab {
                                     px(Preferences::MIN_INSPECTOR_WIDTH)
                                         ..px(Preferences::MAX_INSPECTOR_WIDTH),
                                 )
+                                .fixed()
                                 .child(div().size_full().pl(px(SEAM)).child(inspector)),
                         )
                     }),
