@@ -3703,6 +3703,7 @@ impl GitCrab {
             right = right.child(item);
         }
         div()
+            .w_full()
             .h(self.status_bar_height())
             .bg_role(Role::SurfaceChrome)
             .border_t_1()
