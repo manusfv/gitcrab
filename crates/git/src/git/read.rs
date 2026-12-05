@@ -22,8 +22,8 @@ impl Git {
     /// Lists refs as `object NUL peeled-object NUL full-name NUL
     /// upstream-remote NUL upstream-ref` lines.
     ///
-    /// Short names are not requested from Git: `%(refname:short)` looks up
-    /// every candidate name of every ref inside Git, which grows with the
+    /// Short names are not requested from Git, because `%(refname:short)` looks
+    /// up every candidate name of every ref inside Git, which grows with the
     /// number of refs. [`Self::short_ref_names`] derives them from this list.
     fn read_refs(&self) -> GitResult<String> {
         self.run(&[
@@ -55,8 +55,8 @@ impl Git {
     }
 
     /// Shortens each full ref name the way Git's `%(refname:short)` does with
-    /// `core.warnAmbiguousRefs` at its default: the shortest name that no
-    /// other revision-parsing rule resolves to an existing ref.
+    /// `core.warnAmbiguousRefs` at its default. The result is the shortest name
+    /// that no other revision-parsing rule resolves to an existing ref.
     pub(super) fn short_ref_names(&self, full_names: &[&str]) -> Vec<String> {
         let listed: std::collections::HashSet<&str> = full_names.iter().copied().collect();
         let root_dirs: Vec<&Path> = [self.git_dir.as_deref(), self.common_dir.as_deref()]
@@ -88,14 +88,14 @@ impl Git {
         cache: &mut Option<HistoryCache>,
     ) -> GitResult<(RepoSnapshot, crate::graph::Graph, bool)> {
         let limit = limit.max(1);
-        // Each Git call costs a process start, so independent reads run side
-        // by side. The identity and references are read again at the end to
-        // detect a change during the refresh.
-        // A page reuses the cached refs and checks them against a cheaper
-        // listing after the log; any change falls back to a full refresh.
+        // Each Git call costs a process start, so independent reads run side by
+        // side. The identity and references are read again at the end to detect
+        // a change during the refresh. A page reuses the cached refs and checks
+        // them against a cheaper listing after the log. Any change falls back
+        // to a full refresh.
         let paging = matches!(mode, HistoryRead::More) && cache.is_some();
         // Other worktrees' changes are counted on a full refresh and for
-        // worktrees not seen before; other reads reuse the last counts.
+        // worktrees not seen before. Other reads reuse the last counts.
         let known = match (mode, cache.as_ref()) {
             (HistoryRead::Full, _) | (_, None) => None,
             (_, Some(cached)) => Some(cached.worktrees.as_slice()),
@@ -710,7 +710,7 @@ impl Git {
     /// Reads working changes together with the HEAD and index identity they
     /// belong to, for refreshing the file lists after an index write.
     ///
-    /// Like a snapshot, the identity is read again afterwards: if HEAD or the
+    /// Like a snapshot, the identity is read again afterwards. If HEAD or the
     /// index moved while status ran, the pair would not match and this fails.
     pub(crate) fn worktree_state(&self) -> GitResult<(Vec<FileChange>, WriteIdentity)> {
         let (identity, status) = std::thread::scope(|scope| {

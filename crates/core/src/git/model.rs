@@ -24,8 +24,9 @@ pub struct Commit {
     /// Lowercase search text built from the subject, author, object ID and refs.
     #[serde(default)]
     pub search_key: String,
-    /// A stash entry. It lists only its base commit as a parent; the commits
-    /// Git keeps for the index and untracked files are not part of history.
+    /// A stash entry. It lists only its base commit as a parent, because the
+    /// commits Git keeps for the index and untracked files are not part of
+    /// history.
     #[serde(default)]
     pub stash: bool,
     /// The folder of another worktree whose uncommitted changes this row
@@ -193,14 +194,14 @@ impl FileChange {
         }
     }
 
-    /// Predicts this entry after staging it, or unstaging it with `unstage`,
-    /// for showing the result before Git confirms it.
+    /// Predicts this entry after staging it, or after unstaging it when
+    /// `unstage` is set, so the result shows before Git confirms it.
     ///
-    /// `Some(None)` means the entry disappears. `None` means the outcome is
-    /// not obvious from the status alone, as for renames, conflicts and
-    /// unusual combinations; the entry is then left as it is. A prediction
-    /// can still be wrong, for example when a file was edited back to its
-    /// staged content; the status Git reports afterwards replaces it.
+    /// `Some(None)` means the entry disappears. `None` means the status alone
+    /// does not tell the outcome, as for renames, conflicts and unusual
+    /// combinations, and the entry is left as it is. A prediction can still be
+    /// wrong, for example when a file was edited back to its staged content.
+    /// The status Git reports afterwards replaces it.
     pub fn predicted(&self, unstage: bool) -> Option<Option<Self>> {
         if !self.on_side(unstage) {
             return Some(Some(self.clone()));
@@ -227,9 +228,10 @@ impl FileChange {
         }))
     }
 
-    /// Predicts this entry once its staged change is committed: the staged
-    /// side empties and only working-tree changes remain. `Some(None)` means
-    /// the entry disappears, `None` that it cannot be predicted (conflicts).
+    /// Predicts this entry once its staged change is committed. The staged side
+    /// empties and only working-tree changes remain. `Some(None)` means the
+    /// entry disappears, and `None` that it cannot be predicted, as for
+    /// conflicts.
     pub fn after_commit(&self) -> Option<Option<Self>> {
         if self.is_unmerged() {
             return None;
@@ -398,7 +400,7 @@ pub struct WorktreeChanges {
 }
 
 impl WorktreeChanges {
-    /// Counts status entries: untracked and added paths as added, deleted
+    /// Counts status entries. Untracked and added paths count as added, deleted
     /// paths as deleted, and any other change as modified.
     pub fn count(status: &[FileChange]) -> Self {
         let mut changes = Self::default();
@@ -446,7 +448,7 @@ impl Worktree {
     }
 
     /// The folder, shown beside the branch unless it only repeats the branch
-    /// name: whole, its last segment, or with `/` written as `__`.
+    /// name, whether whole, as its last segment, or with `/` written as `__`.
     pub fn detail(&self) -> Option<String> {
         let branch = self.branch.as_ref()?;
         let folder = self.folder();
@@ -890,9 +892,9 @@ impl RepoSnapshot {
             .strip_prefix("refs/heads/")
     }
 
-    /// The commit an operation target naming a branch points at: a local
-    /// branch by name, else a remote-tracking branch by short or full name.
-    /// `None` for other targets, such as commit IDs.
+    /// The commit that an operation target naming a branch points at. A local
+    /// branch is looked up by name, otherwise a remote-tracking branch by short
+    /// or full name. `None` for other targets, such as commit IDs.
     pub fn branch_target_tip(&self, target: &str) -> Option<&str> {
         let local = target.strip_prefix("refs/heads/").unwrap_or(target);
         self.branches
@@ -1001,8 +1003,8 @@ const REV_PARSE_RULES: [(&str, &str); 6] = [
     ("refs/remotes/", "/HEAD"),
 ];
 
-/// Git's `shorten_unambiguous_ref` in strict mode: try the most specific rule
-/// first, and keep a short name only if no other rule turns it back into a
+/// Git's `shorten_unambiguous_ref` in strict mode. It tries the most specific
+/// rule first and keeps a short name only if no other rule turns it back into a
 /// ref for which `exists` holds. Falls back to the full name.
 pub fn shorten_ref(full: &str, exists: &dyn Fn(&str) -> bool) -> String {
     for (i, (prefix, suffix)) in REV_PARSE_RULES.iter().enumerate().skip(1).rev() {

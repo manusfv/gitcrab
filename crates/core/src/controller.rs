@@ -110,8 +110,8 @@ pub struct Controller {
     refresh_after_write: bool,
     /// The write in flight changes only the index or worktree.
     index_only_write: bool,
-    /// The write in flight is a commit: it moves the branch but leaves the
-    /// index and working tree, so index writes can wait behind it.
+    /// The write in flight is a commit. It moves the branch but leaves the
+    /// index and working tree alone, so index writes can wait behind it.
     running_commit: bool,
     /// The write's reply installed a current patch, so the refresh that
     /// follows it does not reload the diff or hold back its actions.
@@ -526,13 +526,14 @@ impl Controller {
             .as_ref()
             .is_some_and(|(k, n)| *k == kind && n == name)
     }
-    /// Selects a repository-relative path and requests its patch in the current context.
+    /// Selects a repository-relative path and requests its patch in the current
+    /// context.
     ///
     /// For working changes, `staged` chooses the index comparison when `true`
     /// and the working-tree comparison otherwise.
     ///
-    /// Reloading the comparison already on screen keeps its patch visible
-    /// until the replacement arrives; see [`Self::patch_ready`].
+    /// Reloading the comparison already on screen keeps its patch visible until
+    /// the replacement arrives. See [`Self::patch_ready`].
     pub fn diff(&mut self, path: String, staged: bool) -> Option<(Lane, Request)> {
         self.selection_generation += 1;
         self.invalidate(Lane::Diff);
@@ -758,7 +759,7 @@ impl Controller {
             }
             return None;
         }
-        // Writes waiting for a refresh keep their order: a whole-file write
+        // Writes waiting for a refresh keep their order. A whole-file write
         // clicked meanwhile joins them instead of running first.
         if !self.queued.is_empty()
             && matches!(
@@ -846,9 +847,10 @@ impl Controller {
         }
     }
 
-    /// Whether `action` may wait for the write in flight: an index write,
-    /// behind another index write, that either names its file or addresses
-    /// a patch no waiting write changes. Commits and operations still block.
+    /// Whether `action` may wait for the write in flight. Only an index write
+    /// behind another index write may wait, and only if it names its file or
+    /// addresses a patch that no waiting write changes. Commits and operations
+    /// still block.
     fn queueable(&self, action: &Action) -> bool {
         if !self.index_only_write && !self.running_commit {
             return false;
@@ -868,8 +870,8 @@ impl Controller {
     }
 
     /// A write is running that the rest of the window must wait for. Index
-    /// writes and commits do not count: clicks during them queue or wait on
-    /// their own. Operations that move HEAD or rewrite files still do.
+    /// writes and commits do not count, because clicks during them queue or
+    /// wait on their own. Operations that move HEAD or rewrite files still do.
     pub fn blocking_write(&self) -> bool {
         self.busy && !self.index_only_write && !self.running_commit
     }
@@ -884,9 +886,9 @@ impl Controller {
         self.queued.len()
     }
 
-    /// Takes the next waiting write, brought up to date with the status:
-    /// a whole-file write reviews the file's entry as it now is, and is
-    /// dropped when the file has nothing left on that side.
+    /// Takes the next waiting write and brings it up to date with the status. A
+    /// whole-file write reviews the file's entry as it is now, and is dropped
+    /// when the file has nothing left on that side.
     fn next_queued(&mut self) -> Option<Action> {
         while let Some(action) = self.queued.pop_front() {
             let Action::StageFile { reviewed, unstage } = action else {
@@ -910,9 +912,9 @@ impl Controller {
         None
     }
 
-    /// Moves the files a whole-file write stages or unstages to their
-    /// predicted place at once. The status Git reports afterwards replaces
-    /// the prediction; a failure puts the reported status back.
+    /// Moves the files a whole-file write stages or unstages to their predicted
+    /// place at once. The status Git reports afterwards replaces the
+    /// prediction, and a failure puts the reported status back.
     fn predict(&mut self, action: &Action) {
         let (only, unstage) = match action {
             Action::StageFile { reviewed, unstage } => (Some(reviewed.path.as_str()), *unstage),
@@ -943,7 +945,8 @@ impl Controller {
             })
             .collect();
         if !moved.is_empty() {
-            // Predictions stack; the status Git last reported is kept once.
+            // Predictions stack, so the status Git last reported is kept only
+            // once.
             let reported = std::mem::replace(&mut snapshot.status, predicted);
             self.predicted_from.get_or_insert(reported);
             for path in moved {
@@ -954,8 +957,8 @@ impl Controller {
         }
     }
 
-    /// Empties the Staged list at once for a commit: its files leave it, and
-    /// any working-tree changes they also have stay in Unstaged.
+    /// Empties the Staged list at once for a commit. Its files leave the list,
+    /// and any working-tree changes they also have stay in Unstaged.
     fn predict_commit(&mut self) {
         let Some(snapshot) = self.snapshot.as_mut() else {
             return;
@@ -983,7 +986,7 @@ impl Controller {
         self.queued = queued;
     }
 
-    /// Ends a prediction: puts the reported status back if `restore`.
+    /// Ends a prediction, putting the reported status back if `restore` is set.
     fn settle_prediction(&mut self, restore: bool) {
         self.pending_paths.clear();
         if let Some(reported) = self.predicted_from.take() {
@@ -1120,7 +1123,7 @@ impl Controller {
                                 jobs.push(job);
                             }
                         } else {
-                            // Nothing is left on this side; the view offers
+                            // Nothing is left on this side, so the view offers
                             // the next step instead of a stale patch.
                             self.patch = None;
                         }
@@ -1277,16 +1280,16 @@ impl Controller {
             if self.patch_untouched && current && !failed {
                 self.keep_patch_on_refresh = true;
             }
-            // The reply carried the new working changes; a refresh would
+            // The reply carried the new working changes, so a refresh would
             // only read them again. A retired refresh still runs in full.
             let status_fresh = std::mem::take(&mut self.worktree_fresh);
             let fresh = status_fresh && index_only && !replaced && self.requested_limit.is_none();
             // A failed write leaves the writes waiting behind it unasked for.
             // After a commit they wait for its refresh, so each reviews its
-            // file as the commit left it. A whole-file write waits for the
-            // refresh too when this write did not return the working changes,
-            // as after a hunk write: the status loaded before it no longer
-            // matches the file, and the write would be refused.
+            // file as the commit left it. A whole-file write also waits for the
+            // refresh when this write did not return the working changes, as
+            // after a hunk write. The status loaded before it no longer matches
+            // the file, and the write would be refused.
             let next = if !current || failed {
                 self.queued.clear();
                 None
@@ -1333,8 +1336,8 @@ impl Controller {
             }
             if !self.busy {
                 self.patch_untouched = false;
-                // The write cancelled a commit's details read in flight;
-                // without a refresh to follow, read them again here.
+                // The write cancelled a commit's details read in flight.
+                // Without a refresh to follow, read them again here.
                 if let Some(id) = self.selected.clone().filter(|id| {
                     fresh && self.details_loaded.as_ref() != Some(id) && !self.details_loading()
                 }) {
@@ -2197,7 +2200,8 @@ mod tests {
                 }),
             ),
         );
-        // No refresh and no diff reload: the side is empty, so the review is done.
+        // No refresh and no diff reload, because the side is empty and the review
+        // is done.
         assert!(jobs.is_empty() && !c.loading() && !c.busy);
         let snapshot = c.snapshot.as_ref().unwrap();
         assert!(snapshot.status[0].on_side(true) && !snapshot.status[0].on_side(false));
@@ -2205,7 +2209,8 @@ mod tests {
         assert!(c.completed_review().is_some());
         assert!(c.worktree_read_at.is_some());
 
-        // If HEAD moved meanwhile, history may have too: refresh as before.
+        // If HEAD moved meanwhile, history may have moved too, so refresh as
+        // before.
         let (_, write) = c
             .mutate(Action::StageFile {
                 reviewed: change("b", 'M', ' '),
@@ -2291,7 +2296,7 @@ mod tests {
         assert!(!c.blocking_write());
         let status = &c.snapshot.as_ref().unwrap().status;
         assert_eq!(status[..], [change("a", 'M', ' '), change("b", 'M', ' ')]);
-        // The first write lands: the second starts at once, with b's entry
+        // When the first write lands, the second starts at once with b's entry
         // as Git reported it, and b still shows as moving.
         let jobs = c.complete(
             Lane::Mutation,
@@ -2362,8 +2367,8 @@ mod tests {
             ..Default::default()
         };
         let write = hunk_write_with_file_stage_queued(&mut c);
-        // The hunk write returns only b's diff, so b's status as loaded
-        // (" M") is out of date: the stage waits for the refresh.
+        // The hunk write returns only b's diff, so b's status as loaded (" M")
+        // is out of date and the stage waits for the refresh.
         let jobs = c.complete(
             Lane::Mutation,
             reply(

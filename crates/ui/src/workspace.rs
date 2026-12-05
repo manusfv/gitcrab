@@ -1,4 +1,4 @@
-//! The window: its repository tabs, the tab strip and the update notice.
+//! The window, with its repository tabs, the tab strip and the update notice.
 
 use super::components;
 use super::{
@@ -61,8 +61,8 @@ enum InstallOrigin {
 
 /// Why an install can't go ahead now, if it can't. An install started from
 /// Settings may find Settings open, because the workspace closes it before
-/// installing; any other dialog, or Settings during an install started from
-/// the notice, is left for the user to close.
+/// installing. Any other dialog, or Settings during an install started from the
+/// notice, is left for the user to close.
 fn install_refusal(
     origin: InstallOrigin,
     git_running: bool,
@@ -112,8 +112,8 @@ const TAB_DRAG_GAP: f32 = 0.;
 const TAB_PICKER_WIDTH: f32 = 280.;
 
 /// A tab in the strip. The active tab takes the toolbar's surface and has no
-/// bottom edge, so it reads as part of the content below; the others sit on
-/// the strip and only light up on hover, or while their context menu is open.
+/// bottom edge, so it reads as part of the content below. The others sit on the
+/// strip and only light up on hover, or while their context menu is open.
 fn tab_chrome(selected: bool, held: bool, group: SharedString) -> Div {
     div()
         .relative()
@@ -169,9 +169,9 @@ fn tab_label(label: String) -> Div {
         )
 }
 
-/// The tab's close button. It is not a separate focus stop: the tab is one
-/// control. The active tab always shows it; the others show it on hover. A
-/// tab with an unseen result shows a dot in its place until hovered.
+/// The tab's close button. It is not a separate focus stop, because the tab is
+/// one control. The active tab always shows it, and the others show it on
+/// hover. A tab with an unseen result shows a dot in its place until hovered.
 fn tab_close(
     id: impl Into<ElementId>,
     group: SharedString,
@@ -243,10 +243,10 @@ pub struct Workspace {
     _updates: Subscription,
 }
 
-/// The notice announcing an available release, above the repository panel.
-/// It never blocks the window: the user can act on it or close it. When this
+/// The notice announcing an available release, above the repository panel. It
+/// never blocks the window, so the user can act on it or close it. When this
 /// copy installs updates itself it offers to, and shows the progress and any
-/// error in place; otherwise it links to the release page.
+/// error in place. Otherwise it links to the release page.
 fn update_notice(
     update: crate::updates::AvailableUpdate,
     cx: &mut Context<Workspace>,
@@ -601,7 +601,8 @@ impl Workspace {
         });
     }
 
-    /// The tab's context menu: close actions, then its repository's path.
+    /// The tab's context menu, with close actions and then its repository's
+    /// path.
     fn tab_menu(&self, tab_id: EntityId, window: &Window, cx: &Context<Self>) -> ContextMenu {
         let menu = ContextMenu::new();
         let Some(index) = self.tabs.iter().position(|tab| tab.entity_id() == tab_id) else {
@@ -1068,7 +1069,7 @@ impl Workspace {
         }
     }
 
-    /// The tab a repository opens in: an empty active tab, or a new one.
+    /// The tab a repository opens in, either an empty active tab or a new one.
     /// `None` when a tab already shows it, which is activated instead.
     fn tab_for(
         &mut self,
@@ -1293,7 +1294,7 @@ impl Render for Workspace {
             let selected = index == self.active;
             let group = SharedString::from(format!("repository-tab-{tab_id}"));
             let closable = !blocked && !tab.mutating();
-            // The name, close mark and padding form one tab: it takes the
+            // The name, close mark and padding form one tab. It takes the
             // focus, drags and clicks as a whole, like a browser tab.
             strip = strip.child(components::rail::item(
                 tab_chrome(selected, self.menu_tab == Some(tab_id), group.clone())
@@ -1406,7 +1407,7 @@ impl Render for Workspace {
                             unread,
                         )
                         .on_click(cx.listener(move |v, _, w, cx| {
-                            // The close mark acts alone; the tab's own
+                            // The close mark acts alone, since the tab's own
                             // click would select a tab that is closing.
                             cx.stop_propagation();
                             if !cx.has_active_drag() {

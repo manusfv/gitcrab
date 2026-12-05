@@ -41,8 +41,9 @@ fn is_empty_dir(path: &Path) -> bool {
     fs::read_dir(path).is_ok_and(|mut entries| entries.next().is_none())
 }
 
-/// Removes what a failed clone left in `destination`: the folder itself if
-/// the clone created it, otherwise only its contents, since it was empty.
+/// Removes what a failed clone left in `destination`. That is the folder itself
+/// if the clone created it, otherwise only its contents, since it was empty
+/// before.
 fn discard(destination: &Path, existed: bool) {
     if !existed {
         let _ = fs::remove_dir_all(destination);
@@ -89,10 +90,10 @@ fn first_commit_failure(diagnostics: &str) -> String {
     }
 }
 
-/// Creates a repository in `path` on `branch`, creating the folder if
-/// needed, and makes a first commit so the branch exists: it adds a
-/// `README.md` titled with the folder's name, or commits nothing when the
-/// folder already has one.
+/// Creates a repository in `path` on `branch`, creating the folder if needed,
+/// and makes a first commit so the branch exists. The commit adds a `README.md`
+/// titled with the folder's name, or adds nothing when the folder already has
+/// one.
 ///
 /// # Errors
 ///

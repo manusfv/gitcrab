@@ -57,7 +57,8 @@ pub struct Upstream {
     pub tracking: String,
     pub ahead: usize,
     pub behind: usize,
-    /// The tracking ref is missing: never fetched, or pruned after the remote deleted it.
+    /// The tracking ref is missing, because it was never fetched or was pruned after the
+    /// remote deleted it.
     pub gone: bool,
 }
 
@@ -81,8 +82,8 @@ impl RemoteState {
             .filter(|upstream| upstream.remote != ".")
     }
 
-    /// The remote Push sets as upstream when the branch has none: the only
-    /// remote, otherwise `origin`.
+    /// The remote Push sets as upstream when the branch has none. That is the
+    /// only remote, otherwise `origin`.
     pub fn default_push_remote(&self) -> Option<&str> {
         match self.remotes.as_slice() {
             [only] => Some(only),

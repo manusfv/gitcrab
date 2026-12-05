@@ -37,7 +37,7 @@ impl Graph {
     }
 
     /// Marks the rows whose commits are reachable from `row`'s commit,
-    /// including itself: the history of a ref pointing at `row`.
+    /// including itself. This is the history of a ref pointing at `row`.
     pub fn reachable_from(&self, row: usize) -> Vec<bool> {
         let mut seen = vec![false; self.rows.len()];
         let mut stack = vec![row];
@@ -65,7 +65,7 @@ impl Graph {
         self.edges_in(row, 0..self.pass_through.len())
     }
 
-    /// Like [`Self::edges_at`], but only lanes in `lanes` pass through; joins
+    /// Like [`Self::edges_at`], but only lanes in `lanes` pass through. Joins
     /// and the row's own edges are kept whatever lanes they reach. The cost
     /// grows with the range, not with every lane in the history.
     ///
@@ -149,8 +149,8 @@ pub struct Edge {
     pub to_lane: usize,
     /// Color index to map onto the renderer's lane palette.
     pub color: usize,
-    /// Leaves a merge for one of its later parents. Such a segment turns
-    /// next to the merge; every other one turns next to the commit it meets.
+    /// Leaves a merge for one of its later parents. Such a segment turns next
+    /// to the merge, and every other one turns next to the commit it meets.
     #[serde(default)]
     pub merge: bool,
 }
@@ -172,8 +172,8 @@ fn close_pass(ranges: &mut [Vec<PassRange>], lane: usize, active: Lane<'_>, end:
     }
 }
 
-/// A lane's color is its column's: every branch drawn in
-/// the same column shares a color, so the palette stays small and steady.
+/// Every branch drawn in the same column shares that column's color, so the
+/// palette stays small and steady.
 fn column_color(lane: usize) -> usize {
     lane
 }
@@ -291,8 +291,8 @@ pub fn layout_with_head(commits: &[Commit], head: Option<&str>) -> Graph {
                 parent_lanes.push(lane);
             } else if index == 0 && dest > lane {
                 // A branch to the right already waits for this first parent.
-                // Claim it here too so the first-parent chain keeps its lane;
-                // the branch lane joins in when the parent arrives.
+                // Claim it here too so the first-parent chain keeps its lane.
+                // The branch lane joins in when the parent arrives.
                 lanes[lane] = Some(Lane {
                     target: parent,
                     color,
@@ -349,8 +349,8 @@ fn link_ancestry(graph: &mut Graph, commits: &[Commit]) {
         .enumerate()
         .map(|(row, commit)| (commit.id.as_str(), row as u32))
         .collect();
-    // The source handed down to each row, and whether a first parent link
-    // handed it down; a first-parent link replaces one from a merge.
+    // The source handed down to each row, and whether a first-parent link
+    // handed it down. A first-parent link replaces one from a merge.
     let mut inherited: Vec<Option<(u32, bool)>> = vec![None; commits.len()];
     for ((row, commit), data) in commits.iter().enumerate().zip(&mut graph.rows) {
         data.parents = commit
@@ -398,7 +398,7 @@ mod tests {
 
     #[test]
     fn ghost_source_names_the_nearest_containing_ref() {
-        // main: m2 -> m1 -> base; feature: f1 -> base, merged nowhere.
+        // main is m2, m1, base. feature is f1, base, and is merged nowhere.
         let commits = [
             r("m2", &["m1"], &["main"]),
             r("f1", &["base"], &["feature"]),
@@ -408,13 +408,14 @@ mod tests {
         let graph = layout(&commits);
         assert_eq!(graph.ghost_source(0), None, "a row with refs has no ghost");
         assert_eq!(graph.ghost_source(2), Some(0));
-        // Both reach base by a first parent; the nearer row, f1, names it.
+        // Both reach base by a first parent, and the nearer row, f1, names it.
         assert_eq!(graph.ghost_source(3), Some(1));
     }
 
     #[test]
     fn ghost_source_prefers_first_parent_over_an_earlier_merge() {
-        // The merge's second parent is the feature tip; its own branch names it.
+        // The merge's second parent is the feature tip, which its own branch
+        // names.
         let commits = [
             r("merge", &["m1", "f1"], &["main"]),
             r("f1", &["base"], &["feature"]),

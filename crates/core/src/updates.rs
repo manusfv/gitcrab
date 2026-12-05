@@ -1,6 +1,6 @@
-//! Updates: which release channel to follow, when to check, whether a
-//! release is newer, whether the user skipped it, and whether this copy of
-//! GitCrab can install a release in place. Fetching, verifying and
+//! Update rules. They decide which release channel to follow, when to check,
+//! whether a release is newer, whether the user skipped it, and whether this
+//! copy of GitCrab can install a release in place. Fetching, verifying and
 //! installing sit behind [`Updater`].
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -24,9 +24,9 @@ pub enum UpdateChannel {
 }
 
 impl UpdateChannel {
-    /// The channel to follow: the saved choice, or the one matching the
+    /// The channel to follow. That is the saved choice, or the one matching the
     /// running build. A prerelease build such as `0.1.0-alpha.3` follows
-    /// prereleases; any other build, or one whose version does not parse,
+    /// prereleases. Any other build, or one whose version does not parse,
     /// follows stable releases.
     pub fn effective(saved: Option<Self>, current_version: &str) -> Self {
         saved.unwrap_or_else(|| match parse(current_version) {
@@ -139,8 +139,8 @@ pub fn should_check(automatic: bool, last_check: Option<u64>, now: u64, manual: 
     }
 }
 
-/// Completion of an update check: the newest release if it is newer than the
-/// running build, `None` when up to date, or a message on failure.
+/// Completion of an update check. It carries the newest release if it is newer
+/// than the running build, `None` when up to date, or a message on failure.
 pub type UpdateCheck = oneshot::Receiver<Result<Option<AvailableUpdate>, String>>;
 
 /// How this copy of GitCrab was installed, as far as updating it goes.
@@ -150,12 +150,12 @@ pub enum Packaging {
     WindowsInstaller,
     /// Run on Windows from anywhere else, such as an unpacked zip.
     WindowsPortable,
-    /// Run on Linux as an AppImage; `writable` when its folder can be written.
+    /// Run on Linux as an AppImage. `writable` when its folder can be written.
     AppImage { writable: bool },
     /// Run on Linux from anything but an AppImage.
     LinuxUnpackaged,
-    /// Run on macOS from `GitCrab.app`; `writable` when the folder holding
-    /// the bundle can be written.
+    /// Run on macOS from `GitCrab.app`. `writable` when the folder holding the
+    /// bundle can be written.
     AppBundle { writable: bool },
     /// Run on macOS outside an app bundle.
     MacUnbundled,
@@ -167,13 +167,13 @@ pub enum Packaging {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InstallSupport {
     Supported,
-    /// Only announce releases; the reason is shown to the user.
+    /// Only announce releases, and show the user why.
     Unsupported(String),
 }
 
 impl InstallSupport {
-    /// `can_verify` is whether the build has the public key update bundles
-    /// are signed with: without it no bundle can be verified, so none is
+    /// `can_verify` is whether the build has the public key that update bundles
+    /// are signed with. Without it no bundle can be verified, so none is
     /// installed. Development builds never replace themselves.
     pub fn decide(debug_build: bool, can_verify: bool, packaging: Packaging) -> Self {
         let reason = if !can_verify {
@@ -241,8 +241,8 @@ pub struct UpdateDownload {
     pub done: oneshot::Receiver<Result<(), String>>,
 }
 
-/// Completion of an install: the program to start in place of the running
-/// one, or a message on failure.
+/// Completion of an install. It carries the program to start in place of the
+/// running one, or a message on failure.
 pub type UpdateInstall = oneshot::Receiver<Result<PathBuf, String>>;
 
 /// Finds, downloads and installs releases newer than the running build.
@@ -271,10 +271,10 @@ pub trait Updater: Send + Sync {
 
     /// Starts installing `version` from its verified download.
     ///
-    /// On success the new version is in place: start the returned program
-    /// and quit. Some systems hand over to an installer that restarts
-    /// GitCrab and end this process without replying, so save state before
-    /// calling this.
+    /// On success the new version is in place, so start the returned program
+    /// and quit. Some systems hand over to an installer that restarts GitCrab
+    /// and ends this process without replying, so save state before calling
+    /// this.
     ///
     /// # Errors
     ///

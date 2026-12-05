@@ -1,5 +1,5 @@
-//! The history pane: the commit table with its graph, reference labels and the
-//! Working changes row.
+//! The history pane, which is the commit table with its graph, reference labels
+//! and the Working changes row.
 
 use super::*;
 use gitcrab_core::history_columns::HistoryColumn;
@@ -44,9 +44,9 @@ const WIP_EDITOR_ROW_INSET: f32 = 10.;
 const WIP_EDITOR_MIN_HEIGHT: f32 = 18.;
 
 /// Width the WIP editor needs to show `text_width` of text without the input
-/// scrolling it: padding, border and caret margin, plus 1px against rounding.
-/// Short text uses [`WIP_EDITOR_DEFAULT_WIDTH`]; the cell's cap and the badges
-/// can still shrink it to [`WIP_EDITOR_MIN_WIDTH`].
+/// scrolling it. That adds padding, border and caret margin, plus 1px against
+/// rounding. Short text uses [`WIP_EDITOR_DEFAULT_WIDTH`]. The cell's cap and
+/// the badges can still shrink it to [`WIP_EDITOR_MIN_WIDTH`].
 fn wip_editor_width(text_width: f32) -> f32 {
     let text = if text_width.is_finite() {
         text_width.max(0.).ceil()
@@ -77,13 +77,13 @@ const GHOST_HOVER_OPACITY: f32 = 0.65;
 
 /// Opacity of the branch band that runs from a commit's node to the text
 /// columns, and of a selected row's band, which stands in for the selection
-/// fill there: as strong as the checked-out branch's label.
+/// fill there. It is as strong as the checked-out branch's label.
 const BAND_TINT: u8 = 0x24;
 const SELECTED_BAND_TINT: u8 = REF_HEAD_TINT;
 
-/// Text opacities of the dark theme for the commit list, applied to
-/// white so they blend over the hover and selection fills the same way.
-/// Titles use `--text-normal`; SHA, author and date `--text-disabled`.
+/// Text opacities of the dark theme for the commit list, applied to white so
+/// they blend over the hover and selection fills the same way. Titles use
+/// `--text-normal`. SHA, author and date use `--text-disabled`.
 const TITLE_ALPHA: f32 = 0.75;
 const META_ALPHA: f32 = 0.4;
 /// The selected row uses `--text-selected-row` for every column.
@@ -91,12 +91,12 @@ const SELECTED_ALPHA: f32 = 1.;
 /// The message body after the title is drawn at 60% of the title.
 const BODY_FACTOR: f32 = 0.6;
 /// Rows dimmed by a hovered reference or left out by a search use
-/// `--text-dimmed`; selected or hovered ones `--text-dimmed-selected`.
+/// `--text-dimmed`. Selected or hovered ones use `--text-dimmed-selected`.
 const DIMMED_ALPHA: f32 = 0.2;
 const DIMMED_SELECTED_ALPHA: f32 = 0.5;
 
-/// Commit-list text at `alpha`: white on the dark palette, black on the
-/// light validation palette.
+/// Commit-list text at `alpha`. It is white on the dark palette and black on
+/// the light validation palette.
 fn graph_text(alpha: f32) -> Rgba {
     let canvas = role_color(Role::SurfaceCanvas);
     let ink = if canvas.r + canvas.g + canvas.b < 1.5 {
@@ -119,8 +119,9 @@ struct RowText {
 }
 
 impl RowText {
-    /// `dim` is how far the row has faded, 0 to 1: off a hovered reference's
-    /// history (animated), or 1 when a search leaves it out.
+    /// `dim` is how far the row has faded, from 0 to 1. A row fades when it is
+    /// off a hovered reference's history (animated), or is fully faded when a
+    /// search leaves it out.
     fn new(selected: bool, hovered: bool, dim: f32) -> Self {
         let dimmed = if selected || hovered {
             DIMMED_SELECTED_ALPHA
@@ -150,11 +151,11 @@ pub(super) struct HistoryHover {
     /// Row whose references are expanded into a list of every label.
     refs_row: Option<usize>,
     /// Parts of that row's references under the pointer (see [`RefsPart`]).
-    /// Buttons take the hover from what lies beneath them, so each part
-    /// reports its own; the list stays open while any of them is hovered.
+    /// Buttons take the hover from what lies beneath them, so each part reports
+    /// its own. The list stays open while any of them is hovered.
     refs_over: Vec<RefsPart>,
     highlight: Option<RefHighlight>,
-    /// Waits out [`REF_DIM_DELAY`] and runs the fade; dropping it cancels both.
+    /// Waits out [`REF_DIM_DELAY`] and runs the fade. Dropping it cancels both.
     dim_task: Option<Task<()>>,
     /// Commit row whose context menu is open. It keeps the hover look
     /// until the menu closes.
@@ -184,9 +185,9 @@ impl HistoryHover {
         self.refs_row == Some(row) && !self.refs_over.is_empty()
     }
 
-    /// The commit row counts as hovered: the pointer is on it, but not on
-    /// its references. The references column (and the
-    /// list it expands into) is a zone of its own that does not hover the row.
+    /// The commit row counts as hovered when the pointer is on it but not on
+    /// its references. The references column (and the list it expands into) is
+    /// a zone of its own that does not hover the row.
     fn row_hovered(&self, row: usize) -> bool {
         match self.menu_row {
             Some(menu_row) => menu_row == row,
@@ -203,8 +204,8 @@ impl HistoryHover {
     }
 }
 
-/// The decoration shown inline: the checked-out branch, else the first that
-/// is not a detached `HEAD`, else the first.
+/// The decoration shown inline. That is the checked-out branch, else the first
+/// that is not a detached `HEAD`, else the first.
 fn primary_decoration(decorations: &[Decoration]) -> Option<usize> {
     decorations
         .iter()
@@ -217,8 +218,8 @@ fn primary_decoration(decorations: &[Decoration]) -> Option<usize> {
         .or((!decorations.is_empty()).then_some(0))
 }
 
-/// A label icon with its own tooltip. The label itself has none: a button's
-/// tooltip takes its hover listener, which the expanded list needs.
+/// A label icon with its own tooltip. The label itself has none, because a
+/// button's tooltip takes its hover listener, which the expanded list needs.
 fn ref_icon(id: (&'static str, usize), name: &str, role: Role, tooltip: String) -> Stateful<Div> {
     div()
         .id(id)
@@ -231,8 +232,8 @@ fn ref_icon(id: (&'static str, usize), name: &str, role: Role, tooltip: String) 
 /// stay distinct.
 fn decoration_marker(decoration: &Decoration) -> Option<AnyElement> {
     match decoration.kind {
-        // A checkmark: the branch name already says where
-        // HEAD is, so no "HEAD" text.
+        // A checkmark. The branch name already says where HEAD is, so no "HEAD"
+        // text.
         DecorationKind::HeadBranch => Some(
             ref_icon(
                 ("ref-marker", 0),
@@ -270,8 +271,9 @@ fn paint_reference_link(
     checked_out: bool,
 ) {
     let scale = w.scale_factor();
-    // The checked-out branch gets a thick, stronger link; others stay hairline.
-    // It matches the lane lines exactly: same stroke width, opaque lane colour.
+    // The checked-out branch gets a thick, stronger link, and others stay
+    // hairline. It matches the lane lines exactly, with the same stroke width
+    // and opaque lane colour.
     let (thickness, fill_color) = if checked_out {
         (
             graph_stroke(scale),
@@ -351,8 +353,8 @@ fn paint_dashed_circle(w: &mut Window, center: Point<Pixels>, radius: Pixels, co
     }
 }
 
-/// A stash entry's node: a dashed square, filled so the lanes stop at its
-/// edge, holding the stash icon.
+/// A stash entry's node. It is a dashed square holding the stash icon, filled
+/// so the lanes stop at its edge.
 fn paint_stash_node(w: &mut Window, center: Point<Pixels>, half: Pixels, color: u32, cx: &App) {
     const DASHES: usize = 3;
     let stroke = graph_stroke(w.scale_factor());
@@ -368,7 +370,7 @@ fn paint_stash_node(w: &mut Window, center: Point<Pixels>, half: Pixels, color: 
         point(center.x + edge, center.y + edge),
         point(center.x - edge, center.y + edge),
     ];
-    // Dashes are centred on both corners and evenly between them; the corner
+    // Dashes are centred on both corners and evenly between them. The corner
     // halves of adjacent sides meet as an L, so the corners read as closed.
     let side = f32::from(edge * 2.);
     let slot = side / (DASHES - 1) as f32;
@@ -406,9 +408,9 @@ fn paint_stash_node(w: &mut Window, center: Point<Pixels>, half: Pixels, color: 
     );
 }
 
-/// The branch band behind the working-changes marker: it runs from the
-/// circle's centre to `right`, with a cut-out so its left edge follows the
-/// circle's right half and the circle itself stays unfilled.
+/// The branch band behind the working-changes marker. It runs from the circle's
+/// centre to `right`, with a cut-out so its left edge follows the circle's
+/// right half and the circle itself stays unfilled.
 fn paint_hugging_band(
     w: &mut Window,
     center: Point<Pixels>,
@@ -420,7 +422,7 @@ fn paint_hugging_band(
 ) {
     const STEPS: usize = 24;
     let r = f32::from(radius);
-    // Half the band's height measured from the circle's centre; when the band
+    // Half the band's height measured from the circle's centre. When the band
     // is shorter than the circle, the arc is cut where it meets the edges.
     let reach = f32::from((center.y - top).min(bottom - center.y)).max(0.);
     let limit = (reach / r).min(1.).asin();
@@ -467,7 +469,7 @@ fn paint_dotted_lane(
     }
 }
 
-/// How round a lane's turn is; capped by the lane gap and half a row.
+/// How round a lane's turn is, capped by the lane gap and half a row.
 const LANE_CORNER_RADIUS: f32 = 10.;
 
 fn paint_lane_corner(
@@ -627,8 +629,9 @@ impl GitCrab {
     ) -> Button {
         let checked_out = decoration.kind == DecorationKind::HeadBranch;
         let marker = decoration_marker(&decoration);
-        // Where the branch lives, after its name: a monitor for the local
-        // branch, a cloud for each remote one. Each icon picks its own ref.
+        // Where the branch lives, shown after its name. A monitor stands for
+        // the local branch and a cloud for each remote one. Each icon picks its
+        // own ref.
         let location: Vec<_> = decoration
             .locations()
             .into_iter()
@@ -654,10 +657,11 @@ impl GitCrab {
             })
             .collect();
         let name = div()
-            // The font sits low in its line box; lift it so it lines up with the icons.
+            // The font sits low in its line box, so lift it to line up with the icons.
             .relative()
             .top(px(-1.))
-            // Set here: the button's inner content overrides a size set on the button.
+            // Set here, because the button's inner content overrides a size set on the
+            // button.
             .text_size(scaled(REF_BADGE_FONT_SIZE))
             .text_role(Role::TextDefault)
             .when(truncate, |name| name.min_w_0().truncate())
@@ -685,7 +689,7 @@ impl GitCrab {
         .items_center()
         .px(px(7.))
         .h(scaled(REF_BADGE_HEIGHT))
-        // No tooltip: a button's tooltip takes its hover listener, which the
+        // No tooltip. A button's tooltip takes its hover listener, which the
         // expanded list needs, and the list already shows the full name.
         .on_click(cx.listener(move |v, e: &ClickEvent, w, cx| {
             v.click_decoration(&decoration, &commit, e, w, cx)
@@ -693,7 +697,7 @@ impl GitCrab {
     }
 
     /// Double-clicking a remote branch, or a local branch that is not checked
-    /// out, checks it out; any other click previews the label's reference.
+    /// out, checks it out. Any other click previews the label's reference.
     fn click_decoration(
         &mut self,
         decoration: &Decoration,
@@ -819,7 +823,8 @@ impl GitCrab {
             self.history_available - self.history_gutter() - f32::from(SCROLLBAR_GUTTER),
             self.preferences.font_size / BASE_FONT_SIZE,
         );
-        // Lanes keep their pitch; the graph column scrolls when they don't fit.
+        // Lanes keep their pitch, and the graph column scrolls when they don't
+        // fit.
         let graph_width = self
             .history_layout
             .visible()
@@ -893,7 +898,7 @@ impl GitCrab {
                                             .unwrap_or_default()
                                         })
                                         .track_scroll(&self.history_scroll)
-                                        // Size from a commit row, not the WIP row: its
+                                        // Size from a commit row, not the WIP row, whose
                                         // text input reports an unbounded content width.
                                         .with_width_from_item(Some(wip_rows))
                                         .map(|mut el| {
@@ -1026,7 +1031,7 @@ impl GitCrab {
                 .visible_message_width(viewport)
                 .map(|width| (width - 2. * inset).max(WIP_EDITOR_MIN_WIDTH));
             // The editor starts at the width of its text (or placeholder) and grows
-            // as the summary is typed; the cap above and the badges bound it.
+            // as the summary is typed. The cap above and the badges bound it.
             let wip_width = {
                 let input = self.wip_summary.read(cx);
                 let text = match input.value() {
@@ -1201,7 +1206,7 @@ impl GitCrab {
                             .child(
                                 div()
                                     .id("wip-summary")
-                                    // Sized to its text; shrinks before the
+                                    // Sized to its text. It shrinks before the
                                     // flex_none badges when space runs out.
                                     .flex_shrink(1.)
                                     .w(px(wip_width))
@@ -1356,15 +1361,15 @@ impl GitCrab {
                 .as_ref()
                 .is_some_and(|d| d.kind == DecorationKind::HeadBranch);
         let dim = hover.dim(i);
-        // Hover fills only the text columns of a row; the graph
-        // and references columns keep the canvas behind them.
+        // Hover fills only the text columns of a row. The graph and references
+        // columns keep the canvas behind them.
         let hover_fill = row_hovered && !selected;
         let band_tint = if selected {
             SELECTED_BAND_TINT
         } else {
             BAND_TINT
         };
-        // Text colours; a search dims the rows it leaves out.
+        // Text colours. A search dims the rows it leaves out.
         let ink = RowText::new(selected, row_hovered, if matched { dim } else { 1. });
         let columns = &self.history_layout;
         let reference_side = if decorations.is_empty() {
@@ -1520,7 +1525,8 @@ impl GitCrab {
                                         let center_y = bounds.center().y;
                                         let y = snap_graph_stroke_center(center_y, scale);
                                         // The node, its band and its label link
-                                        // stay in view; the lanes are cut off.
+                                        // stay in view, while the lanes are cut
+                                        // off.
                                         let (center_x, pinned) =
                                             graph_node_x(bounds, x(row.lane), scale);
                                         let node_color = if pinned {
@@ -1725,7 +1731,7 @@ impl GitCrab {
                             SharedString::from(format!("{}  {}", c.subject, c.body_preview))
                         };
                         let preview = HighlightStyle {
-                            // Faded, not recoloured: a highlight colour blends over the
+                            // Faded, not recoloured. A highlight colour blends over the
                             // title colour and keeps its alpha, so it would not dim.
                             fade_out: Some(1. - BODY_FACTOR),
                             ..Default::default()
@@ -1784,7 +1790,8 @@ impl GitCrab {
                     }
                 };
                 self.history_cell(entry)
-                    // Hover and selection fill only the text columns; a selected row's graph band shows it instead.
+                    // Hover and selection fill only the text columns. A selected row's graph band
+                    // shows it instead.
                     .when(
                         (hover_fill || selected)
                             && matches!(
@@ -1892,8 +1899,8 @@ impl GitCrab {
         .into_any_element()
     }
 
-    /// A commit row's menu: copy its SHA, then Create branch and the
-    /// commands that act on the commit. A stash offers only the copy.
+    /// A commit row's menu. It copies the SHA, then offers Create branch and
+    /// the commands that act on the commit. A stash offers only the copy.
     fn commit_menu(
         &self,
         sha: &str,
@@ -1976,8 +1983,8 @@ mod tests {
     #[test]
     fn wip_editor_fits_its_text_without_scrolling() {
         assert_eq!(wip_editor_width(40.), WIP_EDITOR_DEFAULT_WIDTH);
-        // 12px left + 2px right padding, 2px border, the input's 10px caret
-        // margin and 1px slack; any less and the first glyph gets clipped.
+        // 12px left and 2px right padding, a 2px border, the input's 10px caret
+        // margin and 1px slack. With any less, the first glyph gets clipped.
         assert_eq!(wip_editor_width(300.2), 301. + 27.);
     }
 }

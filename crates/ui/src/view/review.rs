@@ -1,5 +1,5 @@
-//! The diff view: unified and split layouts, hunk and line actions, and Find in
-//! diff.
+//! The diff view, with unified and split layouts, hunk and line actions, and
+//! Find in diff.
 
 use super::*;
 use gitcrab_core::highlight::Span;
@@ -174,7 +174,7 @@ impl GitCrab {
             .map(|advance| f32::from(advance.width))
             .unwrap_or(size * CODE_CHAR_WIDTH)
             .max(1.);
-        // Each side: 8 px padding on both edges, 16 px around the marker and
+        // Each side has 8 px padding on both edges, 16 px around the marker and
         // gutter rule, the line number and marker columns, and a little slack
         // for rounding.
         let side = self.history_available / 2.
@@ -241,9 +241,9 @@ impl GitCrab {
         }
     }
 
-    /// The hunk being worked in: the one holding the active end of the line
-    /// selection, the row last clicked or dragged to, as an editor's caret.
-    /// Without a selection, the hunk the arrows last moved to.
+    /// The hunk being worked in. That is the one holding the active end of the
+    /// line selection, the row last clicked or dragged to, like an editor's
+    /// caret. Without a selection, it is the hunk the arrows last moved to.
     fn hunk_focus(&self) -> Option<usize> {
         let p = self.state.patch.as_ref()?;
         if let Some(range) = &self.selection {
@@ -622,7 +622,7 @@ impl GitCrab {
                     .tooltip_with_action("Close diff", &Back, Some(KEY_CONTEXT))
                     .on_click(cx.listener(|v, _, w, cx| v.leave_diff(w, cx))),
             );
-        // Comparison controls, grouped: source, baseline and layout.
+        // Comparison controls, grouped as source, baseline and layout.
         let source = (p.id.is_none() && !conflict).then(|| {
             segmented_group().children([false, true].into_iter().map(|side| {
                 let available = side == staged || self.state.has_side(&p.path, side);
@@ -1130,8 +1130,8 @@ impl GitCrab {
         )
     }
 
-    /// The right-click menu for diff row `row`: staging and discard for the
-    /// selected lines and the row's hunk, copying, and the file itself.
+    /// The right-click menu for diff row `row`. It offers staging and discard
+    /// for the selected lines and the row's hunk, copying, and the file itself.
     fn diff_menu(
         &self,
         row: usize,
@@ -1446,7 +1446,7 @@ impl GitCrab {
                 .map(|change| change.label)
         });
         if let Some(label) = pending {
-            // The write is under way: say so where its buttons were.
+            // The write is under way, so say so where its buttons were.
             row = row.child(
                 div()
                     .flex_none()
@@ -1524,7 +1524,7 @@ impl GitCrab {
 
     fn diff_row(&self, visual: usize, cx: &mut Context<Self>) -> AnyElement {
         let p = self.state.patch.as_ref().unwrap();
-        // `i` is the displayed row; `segment` is which wrapped part of it
+        // `i` is the displayed row, and `segment` is which wrapped part of it
         // this drawn row shows. Only Split wraps, so Unified segments are 0.
         let (i, segment) = self.row_of_visual(visual);
         let split = self.split_active;
@@ -1636,7 +1636,7 @@ impl GitCrab {
                     cell.border_l_1().border_role(Role::BorderDivider)
                 })
                 .when(split, |cell| {
-                    // Each side wraps its long lines onto further rows; the
+                    // Each side wraps its long lines onto further rows. The
                     // clip only guards against a font wider than measured.
                     cell.overflow_hidden().on_mouse_down(
                         MouseButton::Left,

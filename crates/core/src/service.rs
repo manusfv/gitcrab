@@ -191,9 +191,9 @@ impl Action {
         }
     }
 
-    /// Whether the action contacts a remote: Fetch, or a reviewed Pull or Push.
-    /// These run beside the worker without a time budget and can be cancelled
-    /// with [`GitWorker::cancel_network`].
+    /// Whether the action contacts a remote, which Fetch and a reviewed Pull or
+    /// Push do. These run beside the worker without a time budget and can be
+    /// cancelled with [`GitWorker::cancel_network`].
     pub fn is_network(&self) -> bool {
         match self {
             Self::Fetch { .. } => true,
@@ -332,8 +332,8 @@ pub enum RemoteCheckoutKind {
 pub struct RemoteCheckout {
     /// Full remote-tracking ref, such as `refs/remotes/origin/main`.
     pub tracking: String,
-    /// The local branch involved: the one switched to, created, or whose
-    /// name is taken.
+    /// The local branch involved, whether it was switched to, created, or has
+    /// the name that is taken.
     pub local: String,
     pub kind: RemoteCheckoutKind,
 }
@@ -501,8 +501,9 @@ impl ReviewedOperation {
     }
 }
 
-/// Checks a new branch name typed into the branch bar before Git sees it:
-/// its syntax for `op`, then whether it clashes with a loaded branch.
+/// Checks a new branch name typed into the branch bar before Git sees it.
+/// Checks its syntax for `op` first, then whether it clashes with a loaded
+/// branch.
 ///
 /// # Errors
 ///
@@ -807,7 +808,7 @@ pub struct Response {
 /// A tab's connection to its Git worker.
 ///
 /// Requests execute serially. Dropping the worker cancels tracked reads and
-/// closes submissions; accepted writes can run to completion.
+/// closes submissions, but accepted writes can run to completion.
 pub trait GitWorker: Send + Sync {
     /// Queues a request without waiting for space or for Git to finish.
     ///
@@ -865,10 +866,10 @@ pub trait GitBackend: Send + Sync {
     /// is set for the commit.
     fn init(&self, path: &Path, branch: &str) -> Result<(), String>;
 
-    /// Clones `url` into `destination`, which must not exist or be empty.
+    /// Clones `url` into `destination`, which must not exist or must be empty.
     /// Blocks while Git runs, with no time limit, until it finishes or
-    /// `cancelled` is set; a cancelled or failed clone leaves no folder it
-    /// created behind.
+    /// `cancelled` is set. A cancelled or failed clone leaves behind no folder
+    /// it created.
     ///
     /// # Errors
     ///
@@ -903,15 +904,15 @@ pub trait IgnoreCheck: Send {
     ///
     /// # Errors
     ///
-    /// Returns a message if Git cannot answer; treat every path as relevant then.
+    /// Returns a message if Git cannot answer. Treat every path as relevant then.
     fn ignored(
         &self,
         paths: &std::collections::BTreeSet<std::path::PathBuf>,
     ) -> Result<std::collections::BTreeSet<std::path::PathBuf>, String>;
 }
 
-/// One Git invocation recorded by a diagnostic build: when it started, how
-/// long the spawn took and how long the whole call took, in milliseconds
+/// One Git call recorded by a diagnostic build. It holds when the call started,
+/// how long the spawn took and how long the whole call took, in milliseconds
 /// since the trace epoch.
 #[derive(Clone, Debug)]
 pub struct GitCall {
@@ -954,7 +955,8 @@ mod tests {
             check("main").unwrap_err(),
             "A branch named main already exists."
         );
-        // Refs are files: `feature` cannot coexist with `feature/a`, nor `main/x` with `main`.
+        // Refs are files, so `feature` cannot coexist with `feature/a`, nor `main/x` with
+        // `main`.
         assert!(check("feature").unwrap_err().contains("feature/a"));
         assert!(check("main/x")
             .unwrap_err()

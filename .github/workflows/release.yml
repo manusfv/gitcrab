@@ -5,7 +5,7 @@ name: Release
 # A tag with a hyphen (v0.1.0-alpha.1, v0.2.0-rc.1) becomes a prerelease.
 #
 # Run it by hand (Actions > Release > Run workflow) to build and test every
-# artifact without publishing; the files are kept as workflow artifacts.
+# artifact without publishing. The files are kept as workflow artifacts.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
@@ -99,8 +99,8 @@ jobs:
           rustup toolchain install "${env:RUST_VERSION}-${{ matrix.target }}" --profile minimal
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "RUSTUP_TOOLCHAIN=${env:RUST_VERSION}-${{ matrix.target }}" >> $env:GITHUB_ENV
-      # rust-cache hashes CARGO_* and RUST* variables into the key; keep them equal
-      # to the checks job's so this restores the cache main saves.
+      # rust-cache hashes CARGO_* and RUST* variables into the key. Keep them
+      # equal to the checks job's so this restores the cache main saves.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ${{ matrix.target }}
@@ -121,8 +121,8 @@ jobs:
           fi
 
       # macOS signing is optional. Without the secrets below the job builds
-      # unsigned artifacts; with only some of them it fails rather than
-      # quietly publishing an unsigned app.
+      # unsigned artifacts. With only some of them it fails rather than quietly
+      # publishing an unsigned app.
       - name: Configure macOS signing
         id: signing
         if: runner.os == 'macOS'
@@ -188,9 +188,9 @@ jobs:
             echo "sign=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # cargo-packager writes AppRun as 0764, which appimagetool now rejects; it
+      # cargo-packager writes AppRun as 0764, which appimagetool now rejects. It
       # skips the download when the file is already there.
-      # shortcut: works around cargo-packager 0.11.8; drop this step once a
+      # shortcut: works around cargo-packager 0.11.8, drop this step once a
       # newer release fixes the mode.
       - name: Fetch AppRun
         if: runner.os == 'Linux'
@@ -204,7 +204,7 @@ jobs:
         shell: bash
         env:
           # cargo-packager imports the certificate into a temporary keychain and
-          # notarizes the .app when these are present; empty values are ignored.
+          # notarizes the .app when these are present. Empty values are ignored.
           APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
           APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
           APPLE_API_KEY: ${{ runner.os == 'macOS' && secrets.APPLE_API_KEY || '' }}
@@ -309,7 +309,7 @@ jobs:
               Copy-Item $sig "out/assets/$name.sig"
             }
           }
-          # For people, macOS ships only the .dmg: the .app inside it is already
+          # For people, macOS ships only the .dmg. The .app inside it is already
           # portable, and a bare binary outside the bundle loses its icon and
           # identity. The signed .app.tar.gz is for the in-app updater only. The
           # DMG's own .sig is dropped because stapling changes the DMG afterwards.

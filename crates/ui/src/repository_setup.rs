@@ -1,8 +1,8 @@
 //! The Clone and Create repository dialogs.
 //!
-//! Both ask where the repository goes, a parent folder and a folder name, and
-//! Clone also asks for the URL. Git runs off the UI thread; once the
-//! repository exists the dialog closes and hands its folder to the caller,
+//! Both ask where the repository goes, as a parent folder and a folder name,
+//! and Clone also asks for the URL. Git runs off the UI thread. Once the
+//! repository exists, the dialog closes and hands its folder to the caller,
 //! which opens it.
 use crate::components::{
     self,
@@ -83,7 +83,7 @@ struct SetupForm {
     branch: Entity<InputState>,
     /// Whether the user typed a name, which stops Clone deriving it from the URL.
     name_edited: bool,
-    /// Set while Git runs; storing `true` stops it.
+    /// Set while Git runs. Storing `true` stops it.
     running: Option<Arc<AtomicBool>>,
     error: Option<String>,
     on_created: OnCreated,
@@ -396,7 +396,8 @@ pub fn open(kind: Setup, parent: String, on_created: OnCreated, window: &mut Win
             )
             .body(&scroll, body)
             .footer(footer)
-            // Enter submits the form; the dialog closes itself once Git succeeds.
+            // Enter submits the form, and the dialog closes itself once Git
+            // succeeds.
             .on_ok(move |_, window, cx| {
                 confirm.update(cx, |form, cx| form.submit(window, cx));
                 false

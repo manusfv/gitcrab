@@ -1,11 +1,11 @@
-//! Rules for creating and cloning repositories: what a clone's folder is
-//! called and which names and URLs GitCrab accepts.
+//! Rules for creating and cloning repositories. They decide what a clone's
+//! folder is called and which names and URLs GitCrab accepts.
 
-/// The folder a clone of `url` gets by default, as `git clone` names it:
-/// the last path segment without a trailing `.git`.
+/// The folder a clone of `url` gets by default. Like `git clone`, it takes the last path
+/// segment without a trailing `.git`.
 ///
-/// Handles URLs, scp-like addresses and local paths. `None` when the URL has
-/// no usable last segment.
+/// Handles URLs, scp-like addresses and local paths. `None` when the URL has no usable
+/// last segment.
 ///
 /// ```
 /// use gitcrab_core::git::clone_folder_name;

@@ -229,8 +229,9 @@ fn make_repo(repo: &Path, shape: &Shape) {
     git(repo, &["gc", "-q"]);
 }
 
-/// Puts the working tree into the state every scenario starts from: several
-/// hunks in the big file, edited small files and untracked files, nothing staged.
+/// Puts the working tree into the state every scenario starts from, with several
+/// hunks in the big file, edited small files and untracked files, and nothing
+/// staged.
 fn reset_worktree(repo: &Path, files: usize) {
     git(repo, &["reset", "-q"]);
     let mut text = String::new();
@@ -290,7 +291,7 @@ impl Driver {
     }
 
     /// Dispatches `first` and runs the controller's follow-ups until idle.
-    /// `ready` is checked after every response; the first time it holds is
+    /// `ready` is checked after every response, and the first time it holds is
     /// recorded as the "ready" time.
     fn run(
         &mut self,
@@ -435,7 +436,7 @@ fn run_scenarios(args: &Args, files: usize) -> Results {
             reset_worktree(repo, files);
         }
 
-        // Opening a repository: everything from trust confirmation to history.
+        // Opening a repository, timed from trust confirmation to history.
         let loc = location.clone();
         let s = d.measure(|d| one(d.c.open_trusted(loc)), None);
         results.push("open repository", s);

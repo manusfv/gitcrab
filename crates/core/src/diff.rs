@@ -277,9 +277,9 @@ pub fn hunk_header_parts(header: &str) -> (&str, &str) {
 /// Longest part of a line shown or wrapped, in bytes. Longer text is cut.
 pub const MAX_SHOWN_BYTES: usize = 8192;
 
-/// A line's shown source text: without its diff marker, cut to
-/// [`MAX_SHOWN_BYTES`] at a character boundary. Returns the marker's length
-/// too, so highlight offsets can be shifted to the shown text.
+/// A line's source text as shown, without its diff marker and cut to
+/// [`MAX_SHOWN_BYTES`] at a character boundary. Also returns the marker's
+/// length, so highlight offsets can be shifted to the shown text.
 pub fn shown_text(line: &Line) -> (usize, &str) {
     let mut end = line.text.len().min(MAX_SHOWN_BYTES);
     while !line.text.is_char_boundary(end) {
@@ -289,8 +289,8 @@ pub fn shown_text(line: &Line) -> (usize, &str) {
     (prefix, &line.text[prefix..end])
 }
 
-/// Columns a character takes in a monospaced code font: tabs count as four
-/// and East Asian wide characters and emoji as two.
+/// Columns a character takes in a monospaced code font. Tabs count as four, and
+/// East Asian wide characters and emoji as two.
 fn char_columns(c: char) -> usize {
     match c as u32 {
         0x09 => 4,
@@ -341,16 +341,16 @@ pub fn wrap_ranges(text: &str, columns: usize) -> Vec<std::ops::Range<usize>> {
 /// its taller side needs once wrapped, so both sides stay aligned.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wrap {
-    /// Columns of source text each side shows per visual row; `usize::MAX`
-    /// in Unified, which never wraps.
+    /// Columns of source text each side shows per visual row. It is
+    /// `usize::MAX` in Unified, which never wraps.
     pub columns: usize,
     /// First visual row of each displayed row, followed by the total.
     starts: Vec<usize>,
 }
 
 impl Wrap {
-    /// Wraps the split layout of `content` to `columns` per side. Hunk
-    /// headers stay one row; they truncate instead.
+    /// Wraps the split layout of `content` to `columns` per side. Hunk headers
+    /// stay one row and are truncated instead.
     pub fn split(content: &Content, columns: usize) -> Self {
         let segments = |index: Option<usize>| {
             index.map_or(1, |i| {
@@ -372,7 +372,7 @@ impl Wrap {
         )
     }
 
-    /// The unified layout of `content`: one visual row per line.
+    /// The unified layout of `content`, with one visual row per line.
     pub fn unified(content: &Content) -> Self {
         Self::new(
             usize::MAX,
@@ -515,7 +515,7 @@ pub fn match_ranges(text: &str, query: &str) -> Vec<std::ops::Range<usize>> {
     let query = query.trim().to_lowercase();
     let lower = text.to_lowercase();
     // shortcut: offsets come from the lowercased text, so a line whose case
-    // folding changes its byte length gets no inline marks; map offsets per
+    // folding changes its byte length gets no inline marks. Map offsets per
     // character if that turns up in practice.
     if query.is_empty() || lower.len() != text.len() {
         return vec![];

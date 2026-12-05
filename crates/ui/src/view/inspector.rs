@@ -1,4 +1,5 @@
-//! The inspector pane: commit details, working changes and the commit composer.
+//! The inspector pane, with commit details, working changes and the commit
+//! composer.
 
 use super::*;
 use gitcrab_core::{
@@ -90,7 +91,7 @@ pub(super) fn status_badge(file: &FileChange, staged: bool) -> impl IntoElement 
     } else {
         (file_status_color(status), status)
     };
-    // A square single-letter chip; the full name is in the tooltip.
+    // A square single-letter chip. The full name is in the tooltip.
     let name = if file.is_unmerged() {
         format!("Conflict: {}", file.status_name(staged))
     } else if status == '?' {
@@ -129,7 +130,7 @@ impl GitCrab {
                 el = self.commit_details(el, window, index, c, &commands, cx);
             }
         } else {
-            // Working changes is a fixed-height column: its file list scrolls on
+            // Working changes is a fixed-height column. Its file list scrolls on
             // its own and the composer stays pinned below it. Inside a scroll
             // container the list would lose its definite height and collapse.
             return self

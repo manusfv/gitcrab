@@ -1,5 +1,5 @@
-//! Stash list actions: each stash's context menu and
-//! the confirmation before deleting one.
+//! Stash list actions, which are each stash's context menu and the confirmation
+//! before deleting one.
 use super::*;
 use components::{ButtonKind, ContextMenu, MenuTarget};
 use gitcrab_core::git::StashEntry;

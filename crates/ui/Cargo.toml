@@ -9,7 +9,7 @@ license.workspace = true
 name = "gitcrab_ui"
 
 [features]
-# Diagnostic capture: frame timings and Git process records.
+# Diagnostic capture of frame timings and Git process records.
 native-evidence = []
 
 [dependencies]

@@ -14,7 +14,7 @@ minisign signature against the public key built into the app.
    `UPDATER_PRIVATE_KEY_PASSWORD` secrets are set, `cargo packager` signs each
    package and writes a `.sig` file next to it. For the macOS `.app` it first
    packs `GitCrab.app.tar.gz` and signs that. Without the secrets the build
-   warns and the packages have no signatures; with only one of them it fails.
+   warns and the packages have no signatures. With only one of them it fails.
 2. **Release.** The update bundles and their signatures are release assets
    next to the installers people download:
 
@@ -26,7 +26,7 @@ minisign signature against the public key built into the app.
    | `macos-x86_64`   | `gitcrab-macos-x86_64.app.tar.gz`       | `app`      |
 
    Each bundle has a `<bundle>.sig` beside it. The `.app.tar.gz` files exist
-   only for the updater; people install from the `.dmg`.
+   only for the updater. People install from the `.dmg`.
 3. **Manifests.** After `gh release create` succeeds,
    `scripts/update-manifest.sh` writes the manifest and the workflow commits it
    to the `update-manifests` branch, an orphan branch that holds only the
@@ -52,7 +52,7 @@ can take that long to reach the app.
 ## Manifest format
 
 This is the updater's static format. The keys of `platforms` are
-`<os>-<arch>` as the updater detects them at run time: `os` is `windows`,
+`<os>-<arch>` as the updater detects them at run time. `os` is `windows`,
 `linux` or `macos`, and `arch` is `x86_64` or `aarch64`. `signature` is the
 contents of the bundle's `.sig` file. `pub_date` is RFC 3339.
 

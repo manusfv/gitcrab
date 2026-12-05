@@ -1,10 +1,10 @@
-//! The Settings dialog: appearance, automatic fetching and updates.
+//! The Settings dialog, with appearance, automatic fetching and updates.
 
 use super::*;
 use gpui::component::switch::Switch;
 
-/// Bounds of the appearance steppers by index: font size, sidebar width,
-/// inspector width and code size.
+/// Bounds of the appearance steppers by index, in this order: font size,
+/// sidebar width, inspector width and code size.
 const STEPPER_BOUNDS: [(f32, f32); 4] = [
     (Preferences::MIN_FONT_SIZE, Preferences::MAX_FONT_SIZE),
     (Preferences::MIN_NAV_WIDTH, Preferences::MAX_NAV_WIDTH),
@@ -28,7 +28,8 @@ impl GitCrab {
         }
         self.settings_open = true;
         self.appearance_status = AppearanceStatus::Idle;
-        // Update and fetch choices are app-wide: show what another tab may have set.
+        // Update and fetch choices are app-wide, so show what another tab may have
+        // set.
         let shared = crate::preferences::current(cx);
         for preferences in [&mut self.preferences, &mut self.saved_preferences] {
             preferences.check_for_updates = shared.check_for_updates;
@@ -85,7 +86,7 @@ impl GitCrab {
         cx.notify();
     }
 
-    /// Ends an Appearance session: saves pending edits now and reports the
+    /// Ends an Appearance session. It saves pending edits now and reports the
     /// result in the status bar once the settings writer acknowledges it.
     pub(super) fn finish_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.settings_open {
@@ -333,7 +334,7 @@ impl GitCrab {
         modal::settings_card("Updates", rows)
     }
 
-    /// Installing the available release from here: the install button, its
+    /// Installing the available release from here, with the install button, its
     /// progress or error, and the release page. The workspace closes this
     /// dialog just before installing.
     fn update_install(

@@ -101,11 +101,11 @@ impl Default for HistoryColumns {
 impl HistoryColumns {
     /// Returns the layout to display in `available` logical pixels at a text `scale`.
     ///
-    /// A customized layout keeps its saved widths where they fit. Otherwise
-    /// text columns grow with the text size, Author and Date appear when they
-    /// fit and SHA yields its space first. Either way the table never needs to
-    /// scroll sideways: the message gives up its space first, then the other
-    /// columns shrink in proportion, never below their minimum widths.
+    /// A customized layout keeps its saved widths where they fit. Otherwise text
+    /// columns grow with the text size, Author and Date appear when they fit, and SHA
+    /// gives up its space first. Either way the table never needs to scroll sideways.
+    /// The message shrinks first, then the other columns shrink in proportion, never
+    /// below their minimum widths.
     pub fn adapted(&self, available: f32, scale: f32) -> Self {
         if !available.is_finite() || available <= 0. {
             return self.clone();
@@ -145,9 +145,10 @@ impl HistoryColumns {
         layout
     }
 
-    /// Shrinks visible columns until they fit in `available` pixels, instead of scrolling the table: the message gives up
-    /// its space first, then the other columns shrink in proportion to how far
-    /// each is above its minimum. Columns never go below their minimum width.
+    /// Shrinks visible columns until they fit in `available` pixels, so the
+    /// table does not scroll. The message gives up its space first, then the
+    /// other columns shrink in proportion to how far each is above its minimum.
+    /// Columns never go below their minimum width.
     fn fit(&mut self, available: f32) {
         let total = self.visible().map(|e| e.width).sum::<f32>();
         let mut overflow = total - available;
@@ -318,7 +319,7 @@ mod tests {
 
     #[test]
     fn the_message_takes_the_slack_of_a_wider_viewport() {
-        // References 124, Graph 148, Message 475: a 747px table.
+        // References 124, Graph 148 and Message 475 make a 747px table.
         let mut layout = HistoryColumns::default();
         for entry in &mut layout.columns {
             (entry.width, entry.visible) = match entry.column {

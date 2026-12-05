@@ -30,7 +30,7 @@ impl RefFilter {
         name.to_lowercase().contains(&self.query)
     }
 
-    /// A section header count: `3 of 12` while filtering, otherwise `12`.
+    /// A section header count, such as `3 of 12` while filtering and `12` otherwise.
     pub fn count_label(&self, matched: usize, total: usize) -> String {
         if self.is_active() {
             format!("{matched} of {total}")
@@ -110,10 +110,10 @@ pub enum TreeRow {
     },
 }
 
-/// Lays out `labels` as folders and leaves. Leaves under a collapsed folder
-/// are left out; while `filtering`, no folder is collapsed.
+/// Lays out `labels` as folders and leaves. Leaves under a collapsed folder are
+/// left out, and no folder is collapsed while `filtering`.
 ///
-/// `scope` names the section for folder keys; it is empty for local branches.
+/// `scope` names the section for folder keys. It is empty for local branches.
 pub fn tree_rows<'a>(
     repository: &str,
     scope: &str,

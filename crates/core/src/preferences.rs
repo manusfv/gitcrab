@@ -41,8 +41,8 @@ pub struct Preferences {
     pub window: Option<WindowSize>,
     /// Whether GitCrab checks for updates on its own, at most once a day.
     pub check_for_updates: bool,
-    /// The release channel the user chose. `None` follows the running
-    /// build; see [`UpdateChannel::effective`].
+    /// The release channel the user chose. `None` follows the running build, as
+    /// [`UpdateChannel::effective`] explains.
     pub update_channel: Option<UpdateChannel>,
     /// A release version the user chose not to be told about again.
     pub skipped_update: Option<String>,
@@ -122,7 +122,7 @@ impl Preferences {
     /// Interface and code text size, in pixels.
     pub const DEFAULT_FONT_SIZE: f32 = 13.;
     pub const DEFAULT_AUTO_FETCH_MINUTES: u32 = 1;
-    /// The intervals Settings offers, in minutes; 0 turns fetching off.
+    /// The intervals Settings offers, in minutes. 0 turns fetching off.
     pub const AUTO_FETCH_CHOICES: [u32; 4] = [0, 1, 5, 15];
     pub const MIN_FONT_SIZE: f32 = 11.;
     pub const MAX_FONT_SIZE: f32 = 26.;
@@ -251,7 +251,7 @@ impl Preferences {
     }
 }
 
-/// The open repositories as saved for session restoration: familiar paths in
+/// The open repositories as saved for session restoration, as familiar paths in
 /// tab order. Opening canonicalizes them again.
 pub fn session_entries(repositories: &[String]) -> Vec<String> {
     repositories.iter().map(|p| display_path(p)).collect()
@@ -298,9 +298,9 @@ pub fn remember_trust(trusted: &mut Vec<RepositoryLocation>, location: &Reposito
     trusted.push(location.clone());
 }
 
-/// The folder whose repositories the user may trust along with `location`:
-/// the one holding its worktree. `None` when that is a filesystem root,
-/// which is too broad to offer.
+/// The folder whose repositories the user may trust along with `location`,
+/// which is the folder holding its worktree. `None` when that is a filesystem
+/// root, which is too broad to offer.
 pub fn trust_folder_for(location: &RepositoryLocation) -> Option<&Path> {
     location
         .worktree
@@ -334,7 +334,7 @@ pub type PersistenceResult = oneshot::Receiver<Result<(), String>>;
 
 /// Where preferences, the session and repository trust are kept.
 ///
-/// Writes are queued and applied in order; each returns a receiver for its
+/// Writes are queued and applied in order, and each returns a receiver for its
 /// outcome. A failed write stays pending and is retried by [`Self::flush`].
 pub trait SettingsStore: Send + Sync {
     /// Reads saved preferences as stored, before [`Preferences::normalize`].

@@ -128,9 +128,9 @@ impl OperationRun for ReviewedOperation {
             _ => None,
         };
         // Each read is a Git process, so every read the resolution may need
-        // starts at once: whether the branch exists, and both candidates'
-        // commit and summary. Results are still consulted in the original
-        // order, so an unneeded read cannot change the outcome.
+        // starts at once. Those are whether the branch exists, and the commit
+        // and summary of both candidates. Results are still consulted in the
+        // original order, so an unneeded read cannot change the outcome.
         let read = |revision: &str| {
             std::thread::scope(|scope| {
                 let summary = scope.spawn(|| git.commit_summary_with_id(revision));
@@ -193,7 +193,7 @@ impl OperationRun for ReviewedOperation {
             _ => None,
         };
         let (target_id, prefetched) = match &op {
-            // The upstream tip as last fetched; Pull fetches again before integrating.
+            // The upstream tip as last fetched. Pull fetches again before integrating.
             Operation::Pull { .. } => (
                 network
                     .as_ref()
@@ -321,8 +321,8 @@ impl OperationRun for ReviewedOperation {
     }
 
     /// Runs a reviewed Pull or Push after the same revalidation as other
-    /// operations: unchanged HEAD and index, the same upstream and refs, and
-    /// the same reviewed tip. `scope` cancels Git and its helpers.
+    /// operations. HEAD and the index must be unchanged, with the same
+    /// upstream, refs and reviewed tip. `scope` cancels Git and its helpers.
     ///
     /// A successful pull returns HEAD before and after.
     fn execute_network(
@@ -428,7 +428,7 @@ fn operation_message(reviewed: &ReviewedOperation, head: &(String, String), ran:
 }
 
 /// Classifies a failed Git write. It stopped with conflicts only when it left
-/// unmerged entries that the index reviewed `before` it did not already hold;
+/// unmerged entries that the index reviewed `before` it did not already hold.
 /// Git refusing to run over existing conflicts is an ordinary failure.
 fn operation_failure(
     git: &Git,
@@ -547,9 +547,9 @@ impl Service {
         self.enqueue(request, false)
     }
 
-    /// Queues a Fetch that yields to the user: a write or another Fetch, Pull
-    /// or Push accepted while it runs cancels it and starts once it stops.
-    /// It cancels no reads, and [`Self::cancel_network`] leaves it running.
+    /// Queues a Fetch that yields to the user. A write or another Fetch, Pull
+    /// or Push accepted while it runs cancels it and starts once it stops. It
+    /// cancels no reads, and [`Self::cancel_network`] leaves it running.
     ///
     /// # Errors
     ///
@@ -692,7 +692,7 @@ impl NetworkJob {
                     .execute_network(&self.git, &self.scope)
                     .map(|(message, pull)| {
                         // A successful pull that moved the branch can be undone
-                        // like a merge: Undo resets it back to `before`.
+                        // like a merge, by resetting it back to `before`.
                         if let (Some(pull), Some(target)) = (pull, reviewed.network.as_ref()) {
                             if let Ok(mut journal) = self.journal.lock() {
                                 journal.record_branch_move(
@@ -747,10 +747,10 @@ struct PatchCache {
     hunks: Vec<HunkRange>,
 }
 
-/// Whether `action` leaves the cached comparison as it is: a whole-file
-/// index write to a path the comparison does not show, or a commit under an
-/// unstaged comparison. The controller applies the same rule before keeping
-/// the patch on screen.
+/// Whether `action` leaves the cached comparison as it is. That holds for a
+/// whole-file index write to a path the comparison does not show, and for a
+/// commit under an unstaged comparison. The controller applies the same rule
+/// before keeping the patch on screen.
 fn keeps_patch(action: &Action, patch: &PatchCache) -> bool {
     let shown = |path: &str| path == patch.path || patch.original.as_deref() == Some(path);
     match action {
@@ -758,8 +758,8 @@ fn keeps_patch(action: &Action, patch: &PatchCache) -> bool {
             !shown(&reviewed.path) && !reviewed.original_path.as_deref().is_some_and(shown)
         }
         Action::MarkResolved { path, .. } => !shown(path),
-        // A commit leaves the index and working tree, so an unstaged
-        // comparison is unchanged; a staged one empties.
+        // A commit leaves the index and working tree alone, so an unstaged
+        // comparison is unchanged and a staged one empties.
         Action::Commit { .. } => !patch.staged,
         _ => false,
     }
@@ -888,7 +888,7 @@ impl Session {
             self.stop_background_fetch();
         }
         let result = if mutation && self.network_busy.load(Ordering::Acquire) {
-            // Pull and Push run beside the worker; writes wait for them.
+            // Pull and Push run beside the worker, and writes wait for them.
             Err(WriteError::from(
                 "A Fetch, Pull or Push is running. Wait for it to finish or cancel it.",
             ))
@@ -1201,7 +1201,7 @@ impl Session {
                 if op.is_network() || op.journal_direction().is_some() {
                     return Err("Review this operation before running it.".into());
                 }
-                // The capture is this write's revalidation: it checks HEAD and
+                // The capture is this write's revalidation. It checks HEAD and
                 // the index against `destination` and resolves the target now.
                 let reviewed = ReviewedOperation::capture(g, op, target, destination)?;
                 // Switching to the branch that tracks a remote branch does not
@@ -1284,13 +1284,13 @@ impl Session {
 
     /// Finishes an index or working-tree write by reading what it changed.
     ///
-    /// `diff` names the comparison a hunk or line write started from. Only
-    /// that comparison is read again: it is what the user waits for, and a
-    /// consistent read of the working changes takes longer, so the file lists
+    /// `diff` names the comparison a hunk or line write started from. Only that
+    /// comparison is read again, because it is what the user waits for and a
+    /// consistent read of the working changes takes longer. The file lists
     /// follow in the usual refresh. A whole-file write has no comparison to
     /// show, so its reply carries the working changes and no refresh follows.
-    /// Either part is left out when it cannot be read consistently, or when
-    /// the comparison is now empty, and the controller refreshes as before.
+    /// Either part is left out when it cannot be read consistently, or when the
+    /// comparison is now empty, and the controller refreshes as before.
     fn index_done(&mut self, message: String, diff: Option<(String, bool)>, token: u32) -> Reply {
         if diff.is_some() {
             // Replaced below by the comparison read again, if any is left.
@@ -1849,7 +1849,8 @@ mod tests {
                 })
                 .result
                 .unwrap();
-            // Only the diff: the file lists follow in the refresh.
+            // Only the diff comes back, and the file lists follow in the
+            // refresh.
             let Reply::IndexDone {
                 message,
                 worktree: None,
@@ -1862,7 +1863,7 @@ mod tests {
             (_, token) = hunks(&diff);
             assert_eq!((hunks(&diff).0, token), (remaining, sequence));
         }
-        // Staging the last hunk leaves no diff; nothing is read again.
+        // Staging the last hunk leaves no diff, so nothing is read again.
         let reply = session
             .execute(Request {
                 epoch: 1,
@@ -2805,7 +2806,7 @@ mod tests {
             Ok(())
         });
         let result = reviewed.execute(&observed);
-        // Only the newest entry holding the reviewed ID is dropped; the other
+        // Only the newest entry holding the reviewed ID is dropped. The other
         // duplicate and the concurrently stored entry stay.
         let mut expected = vec![format!("{another} concurrent entry")];
         let mut dropped = false;

@@ -40,7 +40,7 @@ pub trait OpenModal {
     where
         F: Fn(Dialog, &mut Window, &mut App) -> Dialog + 'static;
 
-    /// Opens a dialog that needs an answer. Escape runs its Cancel path; a
+    /// Opens a dialog that needs an answer. Escape runs its Cancel path, and a
     /// press outside it is ignored.
     fn open_alert<F>(&mut self, cx: &mut App, build: F)
     where
@@ -88,8 +88,8 @@ impl OpenModal for Window {
 const INSET: f32 = 20.;
 /// Matches the library surface's 10px corner inside its 1px border.
 const INNER_RADIUS: f32 = 9.;
-/// The tinted boxes of [`subject`] and [`callout`]: padding, corners and text
-/// sizes, which sit between the small and body sizes.
+/// The tinted boxes of [`subject`] and [`callout`]. These are their padding,
+/// corners and text sizes, which sit between the small and body sizes.
 const NOTE_PADDING_X: f32 = 10.;
 const NOTE_PADDING_Y: f32 = 8.;
 const NOTE_RADIUS: f32 = 6.;
@@ -108,7 +108,7 @@ pub enum ModalWidth {
 
 impl ModalWidth {
     /// The width at the default text size. It grows with the text-size
-    /// preference; the library keeps the surface inside the window.
+    /// preference, and the library keeps the surface inside the window.
     pub fn base(self) -> f32 {
         match self {
             Self::Small => 440.,
@@ -139,7 +139,7 @@ impl Tone {
     }
 }
 
-/// A dialog's title row: an optional tone tile, the title, an optional
+/// A dialog's title row. It holds an optional tone tile, the title, an optional
 /// one-line description and, for dialogs that ask nothing, a close button.
 #[derive(IntoElement)]
 pub struct ModalHeader {
@@ -254,11 +254,11 @@ impl RenderOnce for ModalHeader {
     }
 }
 
-/// Applies the shared frame to a dialog opened with [`OpenModal`]: its
+/// Applies the shared frame to a dialog opened with [`OpenModal`]. That is its
 /// header, its width, and a body region between the header and the footer.
 ///
-/// A dialog is as tall as its content until it reaches the window's limit;
-/// then only the body gives way. Call [`Self::frame`] before the body.
+/// A dialog is as tall as its content until it reaches the window's limit. Then
+/// only the body gives way. Call [`Self::frame`] before the body.
 pub trait ModalFrame: Sized {
     fn frame(self, header: ModalHeader, width: ModalWidth, cx: &App) -> Self;
 
@@ -273,7 +273,7 @@ pub trait ModalFrame: Sized {
 
     /// A body for content that scrolls itself, such as a list under a pinned
     /// search field. It prefers `height` (at the default text size) and gives
-    /// way when the window is shorter; `content` should fill it.
+    /// way when the window is shorter. `content` should fill it.
     fn fill_body(self, height: f32, content: impl IntoElement) -> Self {
         self.region(filling_region(height, content.into_any_element()))
     }
@@ -319,7 +319,7 @@ fn content_once(
 ) -> impl Fn(DialogContent, &mut Window, &mut App) -> DialogContent + 'static {
     let region = std::cell::RefCell::new(Some(region.into_any_element()));
     move |content, _, _| {
-        // Lets the body shrink; otherwise the footer is pushed off-window.
+        // Lets the body shrink, or the footer would be pushed off-window.
         content.min_h_0().children(region.borrow_mut().take())
     }
 }
@@ -373,9 +373,9 @@ pub fn modal_body() -> Div {
         .pb(scaled(INSET))
 }
 
-/// The dialog's action row, on the chrome surface below a divider. Actions
-/// sit at the right with the safe choice first; `leading` holds a status or
-/// a secondary action at the left.
+/// The dialog's action row, on the chrome surface below a divider. Actions sit
+/// at the right with the safe choice first. `leading` holds a status or a
+/// secondary action at the left.
 #[derive(IntoElement, Default)]
 pub struct ModalFooter {
     leading: Option<AnyElement>,
@@ -432,9 +432,9 @@ pub fn subject(title: impl Into<SharedString>, detail: Option<SharedString>) -> 
     }
 }
 
-/// See [`subject`]. Like a code block, each line stays whole: a line wider
-/// than the box scrolls sideways under a slim scrollbar instead of wrapping,
-/// so a path is never broken at an arbitrary character.
+/// See [`subject`]. Like a code block, each line stays whole. A line wider than
+/// the box scrolls sideways under a slim scrollbar instead of wrapping, so a
+/// path is never broken at an arbitrary character.
 #[derive(IntoElement)]
 pub struct Subject {
     title: SharedString,
@@ -577,8 +577,8 @@ pub fn field(label: impl Into<SharedString>, control: impl IntoElement) -> Div {
         .child(control)
 }
 
-/// A setting: its label and an optional description at the left, its
-/// control at the right.
+/// A setting row, with its label and an optional description at the left and
+/// its control at the right.
 pub fn setting_row(
     label: impl Into<SharedString>,
     description: Option<SharedString>,
@@ -623,8 +623,8 @@ pub fn setting_row(
         )
 }
 
-/// The settings groups' frame: rows separated by hairlines inside a bordered
-/// card, under a section title.
+/// The frame of a settings group. Its rows are separated by hairlines inside a
+/// bordered card, under a section title.
 pub fn settings_card(title: impl Into<SharedString>, rows: Vec<AnyElement>) -> Div {
     let count = rows.len();
     section(title).child(
@@ -655,8 +655,8 @@ pub const COMMAND_KEY: &str = if cfg!(target_os = "macos") {
     "Ctrl"
 };
 
-/// A keyboard shortcut and what it does. Each key is drawn as a keycap;
-/// separate alternatives with "/" as their own entry.
+/// A keyboard shortcut and what it does. Each key is drawn as a keycap.
+/// Pass alternatives separated by "/" as their own entry.
 pub fn shortcut_row(keys: &[&'static str], description: impl Into<SharedString>) -> Div {
     let mut caps = div().flex_none().flex().items_center().gap(scaled(4.));
     for key in keys {

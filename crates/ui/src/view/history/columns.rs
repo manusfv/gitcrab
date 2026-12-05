@@ -1,5 +1,5 @@
-//! History table columns: sizing, reordering, resizing and the graph column's
-//! scrollbar.
+//! History table columns, with their sizing, reordering, resizing and the graph
+//! column's scrollbar.
 
 use super::*;
 use components::rail::RailDrag;
@@ -146,7 +146,8 @@ impl GitCrab {
     pub(super) fn history_gutter(&self) -> f32 {
         COLUMNS_BUTTON_ROOM * self.preferences.font_size / BASE_FONT_SIZE
     }
-    /// The table's minimum width: its visible columns plus the trailing gutter.
+    /// The table's minimum width, which is its visible columns plus the
+    /// trailing gutter.
     pub(super) fn history_table_width(&self) -> f32 {
         self.history_layout
             .visible()

@@ -57,7 +57,8 @@ jobs:
 
   native:
     name: ${{ matrix.target }}
-    # Not a matrix include: GitHub re-adds an include entry that exclude removed.
+    # Not a matrix include, because GitHub re-adds an include entry that exclude
+    # removed.
     runs-on: >-
       ${{ fromJSON('{"x86_64-pc-windows-msvc":"windows-2025","x86_64-unknown-linux-gnu":"ubuntu-24.04",
       "aarch64-apple-darwin":"macos-26","x86_64-apple-darwin":"macos-26-intel"}')[matrix.target] }}
@@ -104,14 +105,15 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "RUSTUP_TOOLCHAIN=${env:RUST_VERSION}-${{ matrix.target }}" >> $env:GITHUB_ENV
           git --version
-      # Only main saves: the 10 GB cache limit cannot hold one per pull request.
+      # Only main saves, because the 10 GB cache limit cannot hold one per pull
+      # request.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ${{ matrix.target }}
           save-if: ${{ github.event_name == 'push' }}
       - name: Crate boundaries
-        # Core stays free of UI and I/O; the UI reaches I/O only through core's traits.
-        # The core tests run in the next step.
+        # Core stays free of UI and I/O, and the UI reaches I/O only through
+        # core's traits. The core tests run in the next step.
         shell: bash
         run: scripts/check-boundaries.sh --skip-tests
       - name: Verify clean checkout
@@ -123,8 +125,9 @@ jobs:
             cargo @arguments 2>&1 | Tee-Object "check-logs/$name.log"
             if ($LASTEXITCODE) { throw "$name failed with exit code $LASTEXITCODE" }
           }
-          # Lint per target: much of the platform code sits behind cfg(windows)/cfg(unix).
-          # `-D warnings` applies to GitCrab only, not its dependencies.
+          # Lint per target, because much of the platform code sits behind
+          # cfg(windows)/cfg(unix). `-D warnings` applies to GitCrab only, not
+          # its dependencies.
           Check clippy-core @('clippy', '--locked', '-p', 'gitcrab-core', '--lib', '--tests', '--', '-D', 'warnings')
           Check clippy-native @('clippy', '--locked', '--workspace', '--all-features', '--all-targets', '--', '-D', 'warnings')
           Check core @('test', '--locked', '-p', 'gitcrab-core')

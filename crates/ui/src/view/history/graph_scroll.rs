@@ -172,11 +172,11 @@ mod tests {
     fn revealing_a_node_centres_it_in_the_column() {
         let scroll = GraphScroll::default();
         scroll.set_extent(100., 400.);
-        // Past the right edge: scroll until it sits in the middle.
+        // Past the right edge, so scroll until it sits in the middle.
         assert!(scroll.reveal(235., 15.));
         assert_eq!(scroll.scrolled(), 185.);
         assert!(!scroll.reveal(205., 15.));
-        // Past the left edge: scroll back until it sits in the middle.
+        // Past the left edge, so scroll back until it sits in the middle.
         assert!(scroll.reveal(180., 15.));
         assert_eq!(scroll.scrolled(), 130.);
         scroll.reveal(10., 15.);

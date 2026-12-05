@@ -1,4 +1,4 @@
-//! Work a tab does on its own: fetching the repository on screen and testing
+//! Work a tab does on its own. It fetches the repository on screen and tests
 //! that its file watcher still reports changes. One timer drives both.
 use super::*;
 use gitcrab_core::git::FailureKind;
@@ -108,7 +108,7 @@ impl GitCrab {
     }
 
     /// Shows what an automatic fetch changed. Nothing is reported unless
-    /// references moved or Git failed; a fetch the user's own write cancelled
+    /// references moved or Git failed. A fetch the user's own write cancelled
     /// is not a failure.
     fn auto_fetched(
         &mut self,
