@@ -57,17 +57,15 @@ jobs:
 
   native:
     name: ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    # Not a matrix include: GitHub re-adds an include entry that exclude removed.
+    runs-on: >-
+      ${{ fromJSON('{"x86_64-pc-windows-msvc":"windows-2025","x86_64-unknown-linux-gnu":"ubuntu-24.04",
+      "aarch64-apple-darwin":"macos-26","x86_64-apple-darwin":"macos-26-intel"}')[matrix.target] }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         target: [x86_64-pc-windows-msvc, x86_64-unknown-linux-gnu, aarch64-apple-darwin, x86_64-apple-darwin]
-        include:
-          - { target: x86_64-pc-windows-msvc, runner: windows-2025 }
-          - { target: x86_64-unknown-linux-gnu, runner: ubuntu-24.04 }
-          - { target: aarch64-apple-darwin, runner: macos-26 }
-          - { target: x86_64-apple-darwin, runner: macos-26-intel }
         # The Intel Mac runner is the slowest and no code differs by CPU, so pull
         # requests rely on the Apple silicon job.
         exclude:
