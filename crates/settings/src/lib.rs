@@ -6,7 +6,7 @@
 //! in order. The rules for what to write come from `gitcrab-core`.
 use gitcrab_core::{
     platform::RepositoryLocation,
-    preferences::{self, PersistenceResult, Preferences, SettingsStore},
+    preferences::{self, PersistenceResult, Preferences, PreferencesEdit, SettingsStore},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -30,6 +30,7 @@ enum FileAction {
     ForgetLast(String),
     RememberTrust(TrustedRepository),
     RememberTrustedFolder(PathBuf),
+    EditPreferences(PreferencesEdit),
 }
 
 struct PersistenceJob {
@@ -121,10 +122,12 @@ impl SettingsStore for FileStore {
         serde_json::from_slice(&bytes).ok()
     }
 
-    fn save_preferences(&self, preferences: &Preferences) -> Result<PersistenceResult, String> {
+    fn save_preferences(&self, edit: PreferencesEdit) -> Result<PersistenceResult, String> {
         let path = self.paths()?.preferences.clone();
-        let bytes = serde_json::to_vec_pretty(preferences).map_err(|e| e.to_string())?;
-        self.persist(PersistenceAction::File(path, FileAction::Write(bytes)))
+        self.persist(PersistenceAction::File(
+            path,
+            FileAction::EditPreferences(edit),
+        ))
     }
 
     fn session(&self) -> Vec<String> {
@@ -236,6 +239,9 @@ fn persist_file_actions(path: &Path, actions: &mut VecDeque<FileAction>) -> Resu
             FileAction::RememberTrustedFolder(folder) => {
                 write_trusted_folder(path, folder).map_err(|e| e.to_string())?
             }
+            FileAction::EditPreferences(edit) => {
+                edit_preferences(path, edit).map_err(|e| e.to_string())?
+            }
             FileAction::ForgetLast(expected) => match std::fs::read(path) {
                 Ok(bytes) => {
                     let mut paths = parse_session(&bytes);
@@ -313,12 +319,48 @@ impl From<TrustedRepository> for RepositoryLocation {
     }
 }
 
-fn read_trust(path: &Path) -> std::io::Result<Vec<TrustedRepository>> {
+/// Applies `edit` to the saved preferences while holding a lock, so edits
+/// from other GitCrab processes are kept.
+fn edit_preferences(path: &Path, edit: &PreferencesEdit) -> std::io::Result<()> {
+    let _lock = lock_beside(path)?;
+    let mut saved: Preferences = match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Preferences::default(),
+        Err(error) => return Err(error),
+    };
+    saved.normalize();
+    edit(&mut saved);
+    atomic_write(path, &serde_json::to_vec_pretty(&saved)?)
+}
+
+/// Reads a JSON list. A file that does not parse is an
+/// [`std::io::ErrorKind::InvalidData`] error.
+fn read_list<T: serde::de::DeserializeOwned>(path: &Path) -> std::io::Result<Vec<T>> {
     match std::fs::read(path) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(error),
     }
+}
+
+/// Reads a JSON list that is about to be replaced. A file that does not
+/// parse is renamed to `<name>.corrupt` and counts as empty, so its entries
+/// are kept for the user and saving goes on.
+fn read_list_to_replace<T: serde::de::DeserializeOwned>(path: &Path) -> std::io::Result<Vec<T>> {
+    match read_list(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+            let mut aside = path.as_os_str().to_owned();
+            aside.push(".corrupt");
+            std::fs::rename(path, aside)?;
+            Ok(Vec::new())
+        }
+        result => result,
+    }
+}
+
+fn read_trust(path: &Path) -> std::io::Result<Vec<TrustedRepository>> {
+    read_list(path)
 }
 
 /// Locks a file beside `path` until the returned handle drops, so concurrent
@@ -342,7 +384,7 @@ fn lock_beside(path: &Path) -> std::io::Result<std::fs::File> {
 
 fn write_trust(path: &Path, location: &TrustedRepository) -> std::io::Result<()> {
     let _lock = lock_beside(path)?;
-    let mut trusted: Vec<RepositoryLocation> = read_trust(path)?
+    let mut trusted: Vec<RepositoryLocation> = read_list_to_replace::<TrustedRepository>(path)?
         .into_iter()
         .map(RepositoryLocation::from)
         .collect();
@@ -352,16 +394,12 @@ fn write_trust(path: &Path, location: &TrustedRepository) -> std::io::Result<()>
 }
 
 fn read_trusted_folders(path: &Path) -> std::io::Result<Vec<PathBuf>> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(error),
-    }
+    read_list(path)
 }
 
 fn write_trusted_folder(path: &Path, folder: &Path) -> std::io::Result<()> {
     let _lock = lock_beside(path)?;
-    let mut folders = read_trusted_folders(path)?;
+    let mut folders = read_list_to_replace(path)?;
     preferences::remember_trusted_folder(&mut folders, folder);
     atomic_write(path, &serde_json::to_vec_pretty(&folders)?)
 }
@@ -533,7 +571,12 @@ mod tests {
         assert_eq!(read(), [other_worktree, new_git_dir]);
 
         std::fs::write(&path, b"invalid json").unwrap();
-        assert!(read().is_empty());
+        write_trust(&path, &(&original).into()).unwrap();
+        assert_eq!(read(), std::slice::from_ref(&original));
+        assert_eq!(
+            std::fs::read(root.join("trust.json.corrupt")).unwrap(),
+            b"invalid json"
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -547,10 +590,53 @@ mod tests {
         write_trusted_folder(&path, &projects.join("group")).unwrap();
         write_trusted_folder(&path, &projects).unwrap();
         write_trusted_folder(&path, &projects.join("other")).unwrap();
-        assert_eq!(read_trusted_folders(&path).unwrap(), [projects]);
+        assert_eq!(
+            read_trusted_folders(&path).unwrap(),
+            std::slice::from_ref(&projects)
+        );
 
         std::fs::write(&path, b"invalid json").unwrap();
-        assert!(read_trusted_folders(&path).unwrap().is_empty());
+        write_trusted_folder(&path, &projects).unwrap();
+        assert_eq!(
+            read_trusted_folders(&path).unwrap(),
+            std::slice::from_ref(&projects)
+        );
+        assert_eq!(
+            std::fs::read(root.join("trusted-folders.json.corrupt")).unwrap(),
+            b"invalid json"
+        );
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn preference_edits_from_two_processes_both_survive() {
+        let root = scratch("two-processes");
+        let preferences = root.join("preferences.json");
+        let open = || FileStore {
+            paths: Some(Paths {
+                preferences: preferences.clone(),
+                session: root.join("session.json"),
+                trust: root.join("trust.json"),
+                trusted_folders: root.join("trusted-folders.json"),
+            }),
+            writer: start_writer(),
+        };
+        let (first, second) = (open(), open());
+        let save = |store: &FileStore, edit: PreferencesEdit| {
+            store
+                .save_preferences(edit)
+                .unwrap()
+                .blocking_recv()
+                .unwrap()
+                .unwrap()
+        };
+        save(&first, Box::new(|p| _ = p.promote_recent("C:/repo")));
+        save(&second, Box::new(|p| p.last_update_check = Some(42)));
+
+        let saved = first.load_preferences().unwrap();
+        assert_eq!(saved.recent.len(), 1);
+        assert_eq!(saved.last_update_check, Some(42));
+        drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
     }
 

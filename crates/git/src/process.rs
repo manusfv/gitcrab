@@ -4,7 +4,7 @@ use std::{
     process::{Child, Command, Output, Stdio},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc,
+        mpsc, Arc, Mutex,
     },
     time::{Duration, Instant},
 };
@@ -86,6 +86,13 @@ const STDERR_BYTES: usize = 1024 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// How often a running Git process is checked for exit and cancellation.
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(5);
+/// How long a pipe may stay quiet after Git exits before reading stops. A
+/// background job started by a hook can inherit Git's pipes and hold them
+/// open long after Git is done.
+const PIPE_GRACE: Duration = Duration::from_millis(200);
+/// The longest reading goes on after Git exits, for a background job that
+/// keeps writing into an inherited pipe.
+const PIPE_LIMIT: Duration = Duration::from_secs(5);
 
 /// Cancellation flag and deadline shared by the subprocesses in one read request.
 ///
@@ -147,11 +154,70 @@ impl Default for ReadScope {
     }
 }
 
-fn read_pipe(mut pipe: impl Read, limit: usize) -> io::Result<(Vec<u8>, bool)> {
-    let mut bytes = Vec::new();
-    (&mut pipe).take(limit as u64).read_to_end(&mut bytes)?;
-    let truncated = io::copy(&mut pipe, &mut io::sink())? != 0;
-    Ok((bytes, truncated))
+type Captured = Arc<Mutex<(Vec<u8>, bool)>>;
+
+/// Keeps the first `limit` bytes and drains the rest, recording whether any
+/// were dropped.
+fn read_pipe(
+    mut pipe: impl Read,
+    limit: usize,
+    captured: &Mutex<(Vec<u8>, bool)>,
+) -> io::Result<()> {
+    let mut chunk = vec![0; 64 * 1024];
+    loop {
+        let read = match pipe.read(&mut chunk) {
+            Ok(0) => return Ok(()),
+            Ok(read) => read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+        let mut captured = captured.lock().expect("Git output buffer");
+        let (bytes, truncated) = &mut *captured;
+        let room = limit.saturating_sub(bytes.len());
+        bytes.extend_from_slice(&chunk[..read.min(room)]);
+        *truncated |= read > room;
+    }
+}
+
+/// Reads a pipe on a detached thread, so a pipe that never closes cannot
+/// block the caller.
+fn spawn_reader(
+    pipe: impl Read + Send + 'static,
+    limit: usize,
+) -> (Captured, mpsc::Receiver<io::Result<()>>) {
+    let captured = Captured::default();
+    let (done, finished) = mpsc::channel();
+    let shared = captured.clone();
+    std::thread::spawn(move || {
+        let _ = done.send(read_pipe(pipe, limit, &shared));
+    });
+    (captured, finished)
+}
+
+/// Waits for a reader to reach the end of its pipe, then returns what it read.
+/// Stops early once the pipe reads nothing new for [`PIPE_GRACE`] or `deadline`
+/// passes, so output still arriving on a busy machine is not cut off.
+fn collect(
+    (captured, finished): (Captured, mpsc::Receiver<io::Result<()>>),
+    deadline: Instant,
+) -> io::Result<(Vec<u8>, bool)> {
+    let read = || captured.lock().expect("Git output buffer").0.len();
+    let mut seen = read();
+    loop {
+        match finished.recv_timeout(PIPE_GRACE) {
+            Ok(result) => {
+                result?;
+                break;
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) if read() != seen && Instant::now() < deadline => {
+                seen = read();
+            }
+            Err(_) => break,
+        }
+    }
+    Ok(std::mem::take(
+        &mut *captured.lock().expect("Git output buffer"),
+    ))
 }
 
 /// Runs Git with bounded output capture and optional read supervision.
@@ -226,9 +292,9 @@ fn capture_inner(
     let stdout = child.stdout.take().expect("piped Git stdout");
     let stderr = child.stderr.take().expect("piped Git stderr");
     let stdin = child.stdin.take();
+    let read_stdout = spawn_reader(stdout, STDOUT_BYTES);
+    let read_stderr = spawn_reader(stderr, STDERR_BYTES);
     std::thread::scope(|threads| {
-        let read_stdout = threads.spawn(|| read_pipe(stdout, STDOUT_BYTES));
-        let read_stderr = threads.spawn(|| read_pipe(stderr, STDERR_BYTES));
         let write = input
             .zip(stdin)
             .map(|(input, mut stdin)| threads.spawn(move || stdin.write_all(input)));
@@ -239,8 +305,9 @@ fn capture_inner(
         }
         // Closing supervision also stops auxiliary processes that still own a pipe.
         drop(tree);
-        let (stdout, stdout_truncated) = read_stdout.join().expect("Git stdout reader")?;
-        let (mut stderr, stderr_truncated) = read_stderr.join().expect("Git stderr reader")?;
+        let deadline = Instant::now() + PIPE_LIMIT;
+        let (stdout, stdout_truncated) = collect(read_stdout, deadline)?;
+        let (mut stderr, stderr_truncated) = collect(read_stderr, deadline)?;
         let status = status?;
         if let Some(write) = write {
             let result = write.join().expect("Git stdin writer");
@@ -532,8 +599,8 @@ mod tests {
 
     #[test]
     fn capture_retains_a_bounded_prefix_and_drains_the_rest() {
-        let (bytes, truncated) = read_pipe(&b"bounded output"[..], 7).unwrap();
-        assert_eq!(bytes, b"bounded");
-        assert!(truncated);
+        let captured = Mutex::default();
+        read_pipe(&b"bounded output"[..], 7, &captured).unwrap();
+        assert_eq!(captured.into_inner().unwrap(), (b"bounded".to_vec(), true));
     }
 }

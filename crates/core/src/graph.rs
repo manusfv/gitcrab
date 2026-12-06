@@ -181,6 +181,7 @@ fn column_color(lane: usize) -> usize {
 /// Lays out commits in child-before-parent order, finding HEAD by its `HEAD` label.
 ///
 /// Use [`layout_with_head`] when the HEAD commit may be outside the loaded history.
+#[cfg(test)]
 pub fn layout(commits: &[Commit]) -> Graph {
     let head = commits
         .iter()
