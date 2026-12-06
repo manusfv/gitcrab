@@ -333,18 +333,29 @@ fn edit_preferences(path: &Path, edit: &PreferencesEdit) -> std::io::Result<()> 
     atomic_write(path, &serde_json::to_vec_pretty(&saved)?)
 }
 
-/// Reads a JSON list. A file that does not parse is an error, so a write
-/// never replaces it.
+/// Reads a JSON list. A file that does not parse is an
+/// [`std::io::ErrorKind::InvalidData`] error.
 fn read_list<T: serde::de::DeserializeOwned>(path: &Path) -> std::io::Result<Vec<T>> {
     match std::fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
-            std::io::Error::other(format!(
-                "{} is not valid and was left unchanged: {error}",
-                path.display()
-            ))
-        }),
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(error),
+    }
+}
+
+/// Reads a JSON list that is about to be replaced. A file that does not
+/// parse is renamed to `<name>.corrupt` and counts as empty, so its entries
+/// are kept for the user and saving goes on.
+fn read_list_to_replace<T: serde::de::DeserializeOwned>(path: &Path) -> std::io::Result<Vec<T>> {
+    match read_list(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::InvalidData => {
+            let mut aside = path.as_os_str().to_owned();
+            aside.push(".corrupt");
+            std::fs::rename(path, aside)?;
+            Ok(Vec::new())
+        }
+        result => result,
     }
 }
 
@@ -373,7 +384,7 @@ fn lock_beside(path: &Path) -> std::io::Result<std::fs::File> {
 
 fn write_trust(path: &Path, location: &TrustedRepository) -> std::io::Result<()> {
     let _lock = lock_beside(path)?;
-    let mut trusted: Vec<RepositoryLocation> = read_trust(path)?
+    let mut trusted: Vec<RepositoryLocation> = read_list_to_replace::<TrustedRepository>(path)?
         .into_iter()
         .map(RepositoryLocation::from)
         .collect();
@@ -388,7 +399,7 @@ fn read_trusted_folders(path: &Path) -> std::io::Result<Vec<PathBuf>> {
 
 fn write_trusted_folder(path: &Path, folder: &Path) -> std::io::Result<()> {
     let _lock = lock_beside(path)?;
-    let mut folders = read_trusted_folders(path)?;
+    let mut folders = read_list_to_replace(path)?;
     preferences::remember_trusted_folder(&mut folders, folder);
     atomic_write(path, &serde_json::to_vec_pretty(&folders)?)
 }
@@ -560,8 +571,12 @@ mod tests {
         assert_eq!(read(), [other_worktree, new_git_dir]);
 
         std::fs::write(&path, b"invalid json").unwrap();
-        assert!(write_trust(&path, &(&original).into()).is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), b"invalid json");
+        write_trust(&path, &(&original).into()).unwrap();
+        assert_eq!(read(), std::slice::from_ref(&original));
+        assert_eq!(
+            std::fs::read(root.join("trust.json.corrupt")).unwrap(),
+            b"invalid json"
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -581,8 +596,15 @@ mod tests {
         );
 
         std::fs::write(&path, b"invalid json").unwrap();
-        assert!(write_trusted_folder(&path, &projects).is_err());
-        assert_eq!(std::fs::read(&path).unwrap(), b"invalid json");
+        write_trusted_folder(&path, &projects).unwrap();
+        assert_eq!(
+            read_trusted_folders(&path).unwrap(),
+            std::slice::from_ref(&projects)
+        );
+        assert_eq!(
+            std::fs::read(root.join("trusted-folders.json.corrupt")).unwrap(),
+            b"invalid json"
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
