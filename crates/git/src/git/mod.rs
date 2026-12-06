@@ -350,27 +350,6 @@ impl Git {
         }
     }
 
-    /// Returns the absolute worktree-specific Git directory and common directory, in that order.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if Git fails or the directories cannot be read as absolute paths.
-    pub fn metadata_dirs(&self) -> GitResult<(PathBuf, PathBuf)> {
-        let dirs = self.run(&[
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-dir",
-            "--git-common-dir",
-        ])?;
-        let mut paths = dirs.lines().map(PathBuf::from);
-        match (paths.next(), paths.next(), paths.next()) {
-            (Some(git), Some(common), None) if git.is_absolute() && common.is_absolute() => {
-                Ok((git, common))
-            }
-            _ => Err("Could not determine Git metadata directories.".into()),
-        }
-    }
-
     /// Returns which of the absolute worktree `paths` Git's ignore rules
     /// exclude. Tracked files are never reported, since their changes still
     /// show, and neither are paths outside the worktree or not valid UTF-8.
