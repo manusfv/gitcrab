@@ -90,7 +90,7 @@ pub fn normalize_search(query: &str) -> String {
 }
 
 /// A changed path from working-tree status or a commit comparison.
-#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct FileChange {
     /// Repository-relative path, using the destination for renames and copies.
     pub path: String,

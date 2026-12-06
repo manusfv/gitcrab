@@ -1090,7 +1090,10 @@ impl Session {
                     .ok_or("Hunk no longer exists")?
                     .materialize(&patch.source);
                 g.discard_hunk(&patch.path, &hunk)?;
-                let message = format!("Discarded a hunk in {}.", patch.path);
+                let message = format!(
+                    "Discarded a hunk in {}.",
+                    crate::git::display_path(&patch.path)
+                );
                 let path = patch.path.clone();
                 return Ok(self.index_done(message, Some((path, false)), sequence));
             }
