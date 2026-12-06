@@ -86,9 +86,13 @@ const STDERR_BYTES: usize = 1024 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// How often a running Git process is checked for exit and cancellation.
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(5);
-/// How long to keep reading output after Git exits. A background job started
-/// by a hook can inherit Git's pipes and hold them open long after Git is done.
+/// How long a pipe may stay quiet after Git exits before reading stops. A
+/// background job started by a hook can inherit Git's pipes and hold them
+/// open long after Git is done.
 const PIPE_GRACE: Duration = Duration::from_millis(200);
+/// The longest reading goes on after Git exits, for a background job that
+/// keeps writing into an inherited pipe.
+const PIPE_LIMIT: Duration = Duration::from_secs(5);
 
 /// Cancellation flag and deadline shared by the subprocesses in one read request.
 ///
@@ -190,13 +194,26 @@ fn spawn_reader(
     (captured, finished)
 }
 
-/// Waits for a reader until `deadline`, then returns whatever it has read.
+/// Waits for a reader to reach the end of its pipe, then returns what it read.
+/// Stops early once the pipe reads nothing new for [`PIPE_GRACE`] or `deadline`
+/// passes, so output still arriving on a busy machine is not cut off.
 fn collect(
     (captured, finished): (Captured, mpsc::Receiver<io::Result<()>>),
     deadline: Instant,
 ) -> io::Result<(Vec<u8>, bool)> {
-    if let Ok(result) = finished.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-        result?;
+    let read = || captured.lock().expect("Git output buffer").0.len();
+    let mut seen = read();
+    loop {
+        match finished.recv_timeout(PIPE_GRACE) {
+            Ok(result) => {
+                result?;
+                break;
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) if read() != seen && Instant::now() < deadline => {
+                seen = read();
+            }
+            Err(_) => break,
+        }
     }
     Ok(std::mem::take(
         &mut *captured.lock().expect("Git output buffer"),
@@ -288,7 +305,7 @@ fn capture_inner(
         }
         // Closing supervision also stops auxiliary processes that still own a pipe.
         drop(tree);
-        let deadline = Instant::now() + PIPE_GRACE;
+        let deadline = Instant::now() + PIPE_LIMIT;
         let (stdout, stdout_truncated) = collect(read_stdout, deadline)?;
         let (mut stderr, stderr_truncated) = collect(read_stderr, deadline)?;
         let status = status?;
