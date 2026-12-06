@@ -261,7 +261,10 @@ pub fn dismiss(version: &str, cx: &mut App) {
 pub fn skip(version: &str, cx: &mut App) {
     let version = version.to_owned();
     let _ = crate::preferences::record_app_state(
-        |preferences| preferences.skipped_update = Some(version.clone()),
+        {
+            let version = version.clone();
+            move |preferences| preferences.skipped_update = Some(version.clone())
+        },
         cx,
     );
     if cx.has_global::<Updates>() {
@@ -316,7 +319,7 @@ fn finish(generation: u64, result: Result<Option<AvailableUpdate>, String>, cx: 
         let checked = now();
         // A failed save only means the next start checks again.
         let _ = crate::preferences::record_app_state(
-            |preferences| preferences.last_update_check = Some(checked),
+            move |preferences| preferences.last_update_check = Some(checked),
             cx,
         );
     }

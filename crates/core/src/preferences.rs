@@ -332,6 +332,11 @@ pub fn remember_trusted_folder(folders: &mut Vec<PathBuf>, folder: &Path) {
 /// Completion of a queued settings write or flush.
 pub type PersistenceResult = oneshot::Receiver<Result<(), String>>;
 
+/// One change to saved preferences. The store applies it to whatever is
+/// saved when the write runs, so changes made by other GitCrab processes
+/// survive. It runs again when a failed write is retried.
+pub type PreferencesEdit = Box<dyn Fn(&mut Preferences) + Send>;
+
 /// Where preferences, the session and repository trust are kept.
 ///
 /// Writes are queued and applied in order, and each returns a receiver for its
@@ -341,12 +346,13 @@ pub trait SettingsStore: Send + Sync {
     /// `None` when nothing usable is saved.
     fn load_preferences(&self) -> Option<Preferences>;
 
-    /// Queues replacing the saved preferences.
+    /// Queues applying `edit` to the saved preferences. They pass through
+    /// [`Preferences::normalize`] first.
     ///
     /// # Errors
     ///
     /// Returns a message if the write cannot be queued.
-    fn save_preferences(&self, preferences: &Preferences) -> Result<PersistenceResult, String>;
+    fn save_preferences(&self, edit: PreferencesEdit) -> Result<PersistenceResult, String>;
 
     /// Reads the repositories open in the last session, in tab order.
     fn session(&self) -> Vec<String>;
