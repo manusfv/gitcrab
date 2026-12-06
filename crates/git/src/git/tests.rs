@@ -409,6 +409,19 @@ fn reviewed_commit_rejects_index_head_hooks_and_active_markers() {
         .contains("active Git operation"));
 }
 #[test]
+fn commit_returns_while_a_hook_background_job_holds_the_output_pipes() {
+    let fixture = Fixture::new();
+    let git = &fixture.git;
+    // The job leaves the fixture folder so its removal is not blocked.
+    fixture.hook("post-commit", "#!/bin/sh\n(cd / && sleep 30) &\n");
+    fixture.write("a.txt", "base\n");
+    git.stage("a.txt").unwrap();
+    let start = std::time::Instant::now();
+    git.commit("base").unwrap();
+    assert!(start.elapsed() < std::time::Duration::from_secs(10));
+    assert_eq!(git.run(&["log", "--format=%s"]).unwrap(), "base\n");
+}
+#[test]
 fn commit_with_hook_modified_index_requires_inspection_and_keeps_actual_commit() {
     let fixture = Fixture::new();
     let git = &fixture.git;
