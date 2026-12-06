@@ -386,7 +386,7 @@ impl Git {
             if pruned > 0 {
                 message.push_str(&format!(", {pruned} pruned"));
             }
-            message
+            with_moved_tags(message, &before, &after)
         })
     }
 
@@ -426,6 +426,7 @@ impl Git {
         // Cancel can stop it at any moment. Stopping Git while it merges or
         // rebases could leave a stale index.lock or a half-finished rebase,
         // so the second step always runs to completion.
+        let refs_before = self.network_refs()?;
         // Fetch the upstream's whole remote, not one branch.
         let fetch = [
             "fetch",
@@ -447,6 +448,7 @@ impl Git {
         if !output.status.success() {
             return Err(failed(&output));
         }
+        let refs_after = self.network_refs().map_err(WriteError::inspect)?;
         // A remote branch deleted upstream is pruned rather than failing the fetch.
         if !self
             .ref_exists(&target.tracking)
@@ -529,7 +531,7 @@ impl Git {
         Ok(PullOutcome {
             before: before.head,
             after,
-            message,
+            message: with_moved_tags(message, &refs_before, &refs_after),
         })
     }
 
@@ -589,6 +591,42 @@ fn prune_flag(prune: bool) -> &'static str {
     } else {
         "--no-prune"
     }
+}
+
+/// Adds the local tags a fetch moved to `message`, read from two
+/// `network_refs` snapshots. Tags keep no reflog, so this note is the
+/// only trace of where a moved tag pointed before.
+fn with_moved_tags(
+    mut message: String,
+    before: &std::collections::BTreeSet<String>,
+    after: &std::collections::BTreeSet<String>,
+) -> String {
+    const LISTED: usize = 5;
+    let tags = |refs: &std::collections::BTreeSet<String>| {
+        refs.iter()
+            .filter_map(|line| {
+                let (id, name) = line.split_once(' ')?;
+                Some((name.strip_prefix("refs/tags/")?.to_owned(), id.to_owned()))
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let new = tags(after);
+    let moved: Vec<String> = tags(before)
+        .into_iter()
+        .filter(|(name, id)| new.get(name).is_some_and(|now| now != id))
+        .map(|(name, _)| name)
+        .collect();
+    if moved.is_empty() {
+        return message;
+    }
+    let mut names = moved[..moved.len().min(LISTED)].join(", ");
+    if moved.len() > LISTED {
+        names.push_str(&format!(" and {} more", moved.len() - LISTED));
+    }
+    let noun = if moved.len() == 1 { "tag" } else { "tags" };
+    message.push_str(if message.ends_with('.') { " " } else { ". " });
+    message.push_str(&format!("Moved {noun} {names} to match the remote."));
+    message
 }
 
 #[cfg(test)]
@@ -752,7 +790,8 @@ pub(crate) mod network_tests {
         other.git.run(&["tag", "v2", &tagged]).unwrap();
         other.git.run(&["push", "--quiet", "origin", "v2"]).unwrap();
 
-        local.git.fetch(false, &scope()).unwrap();
+        let message = local.git.fetch(false, &scope()).unwrap();
+        assert!(!message.contains("Moved"), "{message}");
         assert_eq!(local.git.resolve_commit("refs/tags/v2").unwrap(), tagged);
         assert!(local.git.ref_exists("refs/remotes/origin/gone").unwrap());
 
@@ -765,10 +804,29 @@ pub(crate) mod network_tests {
             .git
             .run(&["push", "--quiet", "--force", "origin", "v1"])
             .unwrap();
-        local.git.fetch(true, &scope()).unwrap();
+        let message = local.git.fetch(true, &scope()).unwrap();
+        assert!(
+            message.ends_with(". Moved tag v1 to match the remote."),
+            "{message}"
+        );
         assert_eq!(
             local.git.resolve_commit("refs/tags/v1").unwrap(),
             other.git.resolve_commit("main").unwrap()
+        );
+
+        other.git.run(&["tag", "--force", "v1", &tagged]).unwrap();
+        other.git.run(&["tag", "--force", "v2", "main"]).unwrap();
+        other
+            .git
+            .run(&["push", "--quiet", "--force", "origin", "v1", "v2"])
+            .unwrap();
+        let pulled = pull(&local, PullMode::FastForwardOnly).unwrap();
+        assert!(
+            pulled
+                .message
+                .ends_with("up to date with origin/main. Moved tags v1, v2 to match the remote."),
+            "{}",
+            pulled.message
         );
     }
 
