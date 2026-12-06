@@ -346,8 +346,8 @@ pub trait SettingsStore: Send + Sync {
     /// `None` when nothing usable is saved.
     fn load_preferences(&self) -> Option<Preferences>;
 
-    /// Queues applying `edit` to the saved preferences. They pass through
-    /// [`Preferences::normalize`] first.
+    /// Queues applying `edit` to the saved preferences. The saved copy goes
+    /// through [`Preferences::normalize`] before the edit runs.
     ///
     /// # Errors
     ///
