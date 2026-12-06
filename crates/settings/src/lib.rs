@@ -313,12 +313,23 @@ impl From<TrustedRepository> for RepositoryLocation {
     }
 }
 
-fn read_trust(path: &Path) -> std::io::Result<Vec<TrustedRepository>> {
+/// Reads a JSON list. A file that does not parse is an error, so a write
+/// never replaces it.
+fn read_list<T: serde::de::DeserializeOwned>(path: &Path) -> std::io::Result<Vec<T>> {
     match std::fs::read(path) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+            std::io::Error::other(format!(
+                "{} is not valid and was left unchanged: {error}",
+                path.display()
+            ))
+        }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(error) => Err(error),
     }
+}
+
+fn read_trust(path: &Path) -> std::io::Result<Vec<TrustedRepository>> {
+    read_list(path)
 }
 
 /// Locks a file beside `path` until the returned handle drops, so concurrent
@@ -352,11 +363,7 @@ fn write_trust(path: &Path, location: &TrustedRepository) -> std::io::Result<()>
 }
 
 fn read_trusted_folders(path: &Path) -> std::io::Result<Vec<PathBuf>> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes).unwrap_or_default()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(error),
-    }
+    read_list(path)
 }
 
 fn write_trusted_folder(path: &Path, folder: &Path) -> std::io::Result<()> {
@@ -533,7 +540,8 @@ mod tests {
         assert_eq!(read(), [other_worktree, new_git_dir]);
 
         std::fs::write(&path, b"invalid json").unwrap();
-        assert!(read().is_empty());
+        assert!(write_trust(&path, &(&original).into()).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"invalid json");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -547,10 +555,14 @@ mod tests {
         write_trusted_folder(&path, &projects.join("group")).unwrap();
         write_trusted_folder(&path, &projects).unwrap();
         write_trusted_folder(&path, &projects.join("other")).unwrap();
-        assert_eq!(read_trusted_folders(&path).unwrap(), [projects]);
+        assert_eq!(
+            read_trusted_folders(&path).unwrap(),
+            std::slice::from_ref(&projects)
+        );
 
         std::fs::write(&path, b"invalid json").unwrap();
-        assert!(read_trusted_folders(&path).unwrap().is_empty());
+        assert!(write_trusted_folder(&path, &projects).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"invalid json");
         std::fs::remove_dir_all(root).unwrap();
     }
 
