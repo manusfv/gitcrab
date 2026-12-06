@@ -6,7 +6,7 @@
 //! in order. The rules for what to write come from `gitcrab-core`.
 use gitcrab_core::{
     platform::RepositoryLocation,
-    preferences::{self, PersistenceResult, Preferences, SettingsStore},
+    preferences::{self, PersistenceResult, Preferences, PreferencesEdit, SettingsStore},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -30,6 +30,7 @@ enum FileAction {
     ForgetLast(String),
     RememberTrust(TrustedRepository),
     RememberTrustedFolder(PathBuf),
+    EditPreferences(PreferencesEdit),
 }
 
 struct PersistenceJob {
@@ -121,10 +122,12 @@ impl SettingsStore for FileStore {
         serde_json::from_slice(&bytes).ok()
     }
 
-    fn save_preferences(&self, preferences: &Preferences) -> Result<PersistenceResult, String> {
+    fn save_preferences(&self, edit: PreferencesEdit) -> Result<PersistenceResult, String> {
         let path = self.paths()?.preferences.clone();
-        let bytes = serde_json::to_vec_pretty(preferences).map_err(|e| e.to_string())?;
-        self.persist(PersistenceAction::File(path, FileAction::Write(bytes)))
+        self.persist(PersistenceAction::File(
+            path,
+            FileAction::EditPreferences(edit),
+        ))
     }
 
     fn session(&self) -> Vec<String> {
@@ -236,6 +239,9 @@ fn persist_file_actions(path: &Path, actions: &mut VecDeque<FileAction>) -> Resu
             FileAction::RememberTrustedFolder(folder) => {
                 write_trusted_folder(path, folder).map_err(|e| e.to_string())?
             }
+            FileAction::EditPreferences(edit) => {
+                edit_preferences(path, edit).map_err(|e| e.to_string())?
+            }
             FileAction::ForgetLast(expected) => match std::fs::read(path) {
                 Ok(bytes) => {
                     let mut paths = parse_session(&bytes);
@@ -311,6 +317,20 @@ impl From<TrustedRepository> for RepositoryLocation {
             common_dir: trusted.common_dir.into(),
         }
     }
+}
+
+/// Applies `edit` to the saved preferences while holding a lock, so edits
+/// from other GitCrab processes are kept.
+fn edit_preferences(path: &Path, edit: &PreferencesEdit) -> std::io::Result<()> {
+    let _lock = lock_beside(path)?;
+    let mut saved: Preferences = match std::fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Preferences::default(),
+        Err(error) => return Err(error),
+    };
+    saved.normalize();
+    edit(&mut saved);
+    atomic_write(path, &serde_json::to_vec_pretty(&saved)?)
 }
 
 /// Reads a JSON list. A file that does not parse is an error, so a write
@@ -563,6 +583,38 @@ mod tests {
         std::fs::write(&path, b"invalid json").unwrap();
         assert!(write_trusted_folder(&path, &projects).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"invalid json");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn preference_edits_from_two_processes_both_survive() {
+        let root = scratch("two-processes");
+        let preferences = root.join("preferences.json");
+        let open = || FileStore {
+            paths: Some(Paths {
+                preferences: preferences.clone(),
+                session: root.join("session.json"),
+                trust: root.join("trust.json"),
+                trusted_folders: root.join("trusted-folders.json"),
+            }),
+            writer: start_writer(),
+        };
+        let (first, second) = (open(), open());
+        let save = |store: &FileStore, edit: PreferencesEdit| {
+            store
+                .save_preferences(edit)
+                .unwrap()
+                .blocking_recv()
+                .unwrap()
+                .unwrap()
+        };
+        save(&first, Box::new(|p| _ = p.promote_recent("C:/repo")));
+        save(&second, Box::new(|p| p.last_update_check = Some(42)));
+
+        let saved = first.load_preferences().unwrap();
+        assert_eq!(saved.recent.len(), 1);
+        assert_eq!(saved.last_update_check, Some(42));
+        drop((first, second));
         std::fs::remove_dir_all(root).unwrap();
     }
 

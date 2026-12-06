@@ -43,12 +43,29 @@ pub fn current(cx: &mut App) -> Preferences {
     preferences
 }
 
-/// Updates the shared appearance and applies the font size immediately.
-pub fn set_app_appearance(font_size: f32, theme: ThemePreference, cx: &mut App) {
+/// Applies `change` to the in-memory copy and queues the same change for the
+/// saved file, where it lands on top of what other GitCrab processes saved.
+fn edit(
+    change: impl Fn(&mut Preferences) + Send + 'static,
+    cx: &mut App,
+) -> Result<PersistenceResult, String> {
     let mut shared = current(cx);
-    shared.font_size = font_size;
-    shared.theme = theme;
+    change(&mut shared);
     cx.set_global(SharedPreferences(shared));
+    store(cx).save_preferences(Box::new(change))
+}
+
+/// Updates the shared appearance, applies the font size immediately and
+/// queues a save.
+pub fn set_app_appearance(font_size: f32, theme: ThemePreference, cx: &mut App) {
+    // A failed save stays queued, so the tab's next save or flush reports it.
+    let _ = edit(
+        move |shared| {
+            shared.font_size = font_size;
+            shared.theme = theme;
+        },
+        cx,
+    );
     gpui::component::Theme::update(cx, |theme| theme.font_size = gpui::px(font_size));
     super::theme::shape_scrollbars(cx);
 }
@@ -56,32 +73,25 @@ pub fn set_app_appearance(font_size: f32, theme: ThemePreference, cx: &mut App) 
 /// Promotes a repository to the top of the recent list and queues a save.
 /// Returns `Ok(None)` if it is already first.
 pub fn add_recent(path: &str, cx: &mut App) -> Result<Option<PersistenceResult>, String> {
-    let mut shared = current(cx);
-    if !shared.promote_recent(path) {
+    if !current(cx).promote_recent(path) {
         return Ok(None);
     }
-    cx.set_global(SharedPreferences(shared.clone()));
-    store(cx).save_preferences(&shared).map(Some)
+    let path = path.to_owned();
+    edit(move |shared| _ = shared.promote_recent(&path), cx).map(Some)
 }
 
 /// Records the main window size in shared preferences and queues a save.
 pub fn remember_window(size: WindowSize, cx: &mut App) -> Result<PersistenceResult, String> {
-    let mut shared = current(cx);
-    shared.window = size.normalized();
-    cx.set_global(SharedPreferences(shared.clone()));
-    store(cx).save_preferences(&shared)
+    edit(move |shared| shared.window = size.normalized(), cx)
 }
 
 /// Changes state the app records for itself, such as the last update check,
 /// in shared preferences and queues a save. Tabs never merge these fields.
 pub fn record_app_state(
-    edit: impl FnOnce(&mut Preferences),
+    change: impl Fn(&mut Preferences) + Send + 'static,
     cx: &mut App,
 ) -> Result<PersistenceResult, String> {
-    let mut shared = current(cx);
-    edit(&mut shared);
-    cx.set_global(SharedPreferences(shared.clone()));
-    store(cx).save_preferences(&shared)
+    edit(change, cx)
 }
 
 /// Merges one tab's edits since `previous` into shared preferences and
@@ -92,11 +102,11 @@ pub fn save_changes(
     previous: &Preferences,
     cx: &mut App,
 ) -> Result<PersistenceResult, String> {
-    let mut shared = current(cx);
-    shared.merge_tab_changes(previous, edited);
-    let result = store(cx).save_preferences(&shared)?;
-    cx.set_global(SharedPreferences(shared));
-    Ok(result)
+    let (edited, previous) = (edited.clone(), previous.clone());
+    edit(
+        move |shared| shared.merge_tab_changes(&previous, &edited),
+        cx,
+    )
 }
 
 /// Checks for saved trust in this exact worktree and its metadata paths, or
