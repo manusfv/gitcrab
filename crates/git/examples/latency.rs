@@ -678,10 +678,9 @@ fn subcommand(args: &str) -> String {
         }
     }
     let text = out.join(" ");
-    if text.len() > 70 {
-        format!("{}…", &text[..70])
-    } else {
-        text
+    match text.char_indices().nth(70) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text,
     }
 }
 
