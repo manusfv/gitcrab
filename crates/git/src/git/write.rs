@@ -140,10 +140,12 @@ impl Git {
             }
         }
         let after = self.status().map_err(WriteError::inspect)?;
+        let before_set = before.iter().collect::<std::collections::HashSet<_>>();
+        let after_set = after.iter().collect::<std::collections::HashSet<_>>();
         let changed = before
             .iter()
             .chain(&after)
-            .filter(|file| !before.contains(file) || !after.contains(file))
+            .filter(|file| !before_set.contains(file) || !after_set.contains(file))
             .map(|file| file.path.as_str())
             .collect::<std::collections::BTreeSet<_>>()
             .len();
@@ -211,11 +213,7 @@ impl Git {
     /// Returns an error if the path is invalid, no longer unmerged, names a
     /// directory, still has markers, or Git cannot update the index.
     pub fn mark_resolved(&self, path: &str, allow_markers: bool) -> Result<(), WriteError> {
-        if path.is_empty()
-            || path == "."
-            || Path::new(path).is_absolute()
-            || path.split(['/', '\\']).any(|s| s == "..")
-        {
+        if !is_plain_relative(path) {
             return Err("Invalid conflict path".into());
         }
         if !self.has_unmerged_paths(&[path])? {
@@ -285,6 +283,7 @@ impl Git {
     ///
     /// See [`Self::compare`] for how `path` and `staged` select the comparison.
     /// Check [`Hunk::blocked_reason`] before using a hunk for a write.
+    #[cfg(test)]
     pub fn hunks(&self, path: &str, staged: bool) -> GitResult<Vec<Hunk>> {
         Ok(split_hunks(&self.diff(None, path, staged)?))
     }
@@ -333,11 +332,7 @@ impl Git {
         if let Some(reason) = hunk.blocked_reason() {
             return Err(reason.into());
         }
-        if path.is_empty()
-            || path == "."
-            || PathBuf::from(path).is_absolute()
-            || path.split(['/', '\\']).any(|s| s == "..")
-        {
+        if !is_plain_relative(path) {
             return Err("Invalid discard path".into());
         }
         if self
@@ -736,6 +731,7 @@ impl Git {
         self.write(&["revert", "--no-edit", target]).map(|_| ())
     }
     /// Stashes tracked changes with the default GitCrab message.
+    #[cfg(test)]
     pub fn stash(&self) -> Result<(), WriteError> {
         self.stash_with_message("GitCrab stash")
     }
@@ -757,6 +753,7 @@ impl Git {
     }
     /// Applies the latest stash with its staged changes and drops it if Git
     /// applies it successfully.
+    #[cfg(test)]
     pub fn stash_pop(&self) -> Result<(), WriteError> {
         self.write(&["stash", "pop", "--index"]).map(|_| ())
     }
@@ -875,6 +872,7 @@ impl Git {
     }
     /// Rebases the current branch onto `target`.
     /// A Git failure may leave an in-progress rebase or conflicts.
+    #[cfg(test)]
     pub fn rebase(&self, target: &str) -> Result<(), WriteError> {
         validate_revision(target)?;
         self.write(&["rebase", target]).map(|_| ())
@@ -1137,4 +1135,13 @@ impl Git {
         validate_revision(name)?;
         self.write(&["branch", "-D", "--", name]).map(|_| ())
     }
+}
+
+/// Whether `path` stays inside the repository: not empty, not `.`, not
+/// absolute and with no `..` segment.
+fn is_plain_relative(path: &str) -> bool {
+    !(path.is_empty()
+        || path == "."
+        || Path::new(path).is_absolute()
+        || path.split(['/', '\\']).any(|s| s == ".."))
 }
